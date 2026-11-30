@@ -1,0 +1,3914 @@
+[
+  {
+    "html": "<pre><code>foo\tbaz\t\tbim\n</code></pre>",
+    "id": "spec-1-Tabs",
+    "kind": "doc",
+    "text": "\tfoo\tbaz\t\tbim\n"
+  },
+  {
+    "html": "<pre><code>foo\tbaz\t\tbim\n</code></pre>",
+    "id": "spec-2-Tabs",
+    "kind": "doc",
+    "text": "  \tfoo\tbaz\t\tbim\n"
+  },
+  {
+    "html": "<pre><code>a\ta\nὐ\ta\n</code></pre>",
+    "id": "spec-3-Tabs",
+    "kind": "doc",
+    "text": "    a\ta\n    ὐ\ta\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><p>bar</p></li></ul>",
+    "id": "spec-4-Tabs",
+    "kind": "doc",
+    "text": "  - foo\n\n\tbar\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><pre><code>  bar\n</code></pre></li></ul>",
+    "id": "spec-5-Tabs",
+    "kind": "doc",
+    "text": "- foo\n\n\t\tbar\n"
+  },
+  {
+    "html": "<blockquote><pre><code>  foo\n</code></pre></blockquote>",
+    "id": "spec-6-Tabs",
+    "kind": "doc",
+    "text": ">\t\tfoo\n"
+  },
+  {
+    "html": "<ul><li><pre><code>  foo\n</code></pre></li></ul>",
+    "id": "spec-7-Tabs",
+    "kind": "doc",
+    "text": "-\t\tfoo\n"
+  },
+  {
+    "html": "<pre><code>foo\nbar\n</code></pre>",
+    "id": "spec-8-Tabs",
+    "kind": "doc",
+    "text": "    foo\n\tbar\n"
+  },
+  {
+    "html": "<ul><li>foo<ul><li>bar<ul><li>baz</li></ul></li></ul></li></ul>",
+    "id": "spec-9-Tabs",
+    "kind": "doc",
+    "text": " - foo\n   - bar\n\t - baz\n"
+  },
+  {
+    "html": "<h1>Foo</h1>",
+    "id": "spec-10-Tabs",
+    "kind": "doc",
+    "text": "#\tFoo\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-11-Tabs",
+    "kind": "doc",
+    "text": "*\t*\t*\t\n"
+  },
+  {
+    "html": "<p>!\"#$%&amp;'()*+,-./:;&lt;=&gt;?@[\\]^_`{|}~</p>",
+    "id": "spec-12-Backslash_escapes",
+    "kind": "doc",
+    "text": "\\!\\\"\\#\\$\\%\\&\\'\\(\\)\\*\\+\\,\\-\\.\\/\\:\\;\\<\\=\\>\\?\\@\\[\\\\\\]\\^\\_\\`\\{\\|\\}\\~\n"
+  },
+  {
+    "html": "<p>\\\t\\A\\a\\ \\3\\φ\\«</p>",
+    "id": "spec-13-Backslash_escapes",
+    "kind": "doc",
+    "text": "\\\t\\A\\a\\ \\3\\φ\\«\n"
+  },
+  {
+    "html": "<p>*not emphasized*\n&lt;br/&gt; not a tag\n[not a link](/foo)\n`not code`\n1. not a list\n* not a list\n# not a heading\n[foo]: /url “not a reference”\n&amp;ouml; not a character entity</p>",
+    "id": "spec-14-Backslash_escapes",
+    "kind": "doc",
+    "text": "\\*not emphasized*\n\\<br/> not a tag\n\\[not a link](/foo)\n\\`not code`\n1\\. not a list\n\\* not a list\n\\# not a heading\n\\[foo]: /url \"not a reference\"\n\\&ouml; not a character entity\n"
+  },
+  {
+    "html": "<p>\\<em>emphasis</em></p>",
+    "id": "spec-15-Backslash_escapes",
+    "kind": "doc",
+    "text": "\\\\*emphasis*\n"
+  },
+  {
+    "html": "<p>foo<br>bar</p>",
+    "id": "spec-16-Backslash_escapes",
+    "kind": "doc",
+    "text": "foo\\\nbar\n"
+  },
+  {
+    "html": "<p><code>\\[\\`</code></p>",
+    "id": "spec-17-Backslash_escapes",
+    "kind": "doc",
+    "text": "`` \\[\\` ``\n"
+  },
+  {
+    "html": "<pre><code>\\[\\]\n</code></pre>",
+    "id": "spec-18-Backslash_escapes",
+    "kind": "doc",
+    "text": "    \\[\\]\n"
+  },
+  {
+    "html": "<pre><code>\\[\\]\n</code></pre>",
+    "id": "spec-19-Backslash_escapes",
+    "kind": "doc",
+    "text": "~~~\n\\[\\]\n~~~\n"
+  },
+  {
+    "html": "<p><a href=\"https://example.com?find=\\*\" rel=\"noopener noreferrer\">https://example.com?find=\\*</a></p>",
+    "id": "spec-20-Backslash_escapes",
+    "kind": "doc",
+    "text": "<https://example.com?find=\\*>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-21-Backslash_escapes",
+    "kind": "doc",
+    "text": "<a href=\"/bar\\/)\">\n"
+  },
+  {
+    "html": "<p><a href=\"/bar*\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-22-Backslash_escapes",
+    "kind": "doc",
+    "text": "[foo](/bar\\* \"ti\\*tle\")\n"
+  },
+  {
+    "html": "<p><a href=\"/bar*\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-23-Backslash_escapes",
+    "kind": "doc",
+    "text": "[foo]\n\n[foo]: /bar\\* \"ti\\*tle\"\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre>",
+    "id": "spec-24-Backslash_escapes",
+    "kind": "doc",
+    "text": "``` foo\\+bar\nfoo\n```\n"
+  },
+  {
+    "html": "<p>&nbsp; &amp; © Æ Ď\n¾ ℋ ⅆ\n∲ ≧̸</p>",
+    "id": "spec-25-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&nbsp; &amp; &copy; &AElig; &Dcaron;\n&frac34; &HilbertSpace; &DifferentialD;\n&ClockwiseContourIntegral; &ngE;\n"
+  },
+  {
+    "html": "<p># Ӓ Ϡ �</p>",
+    "id": "spec-26-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&#35; &#1234; &#992; &#0;\n"
+  },
+  {
+    "html": "<p>\" ആ ಫ</p>",
+    "id": "spec-27-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&#X22; &#XD06; &#xcab;\n"
+  },
+  {
+    "html": "<p>&amp;nbsp &amp;x; &amp;#; &amp;#x;\n&amp;#87654321;\n&amp;#abcdef0;\n&amp;ThisIsNotDefined; &amp;hi?;</p>",
+    "id": "spec-28-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&nbsp &x; &#; &#x;\n&#87654321;\n&#abcdef0;\n&ThisIsNotDefined; &hi?;\n"
+  },
+  {
+    "html": "<p>&amp;copy</p>",
+    "id": "spec-29-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&copy\n"
+  },
+  {
+    "html": "<p>&amp;MadeUpEntity;</p>",
+    "id": "spec-30-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&MadeUpEntity;\n"
+  },
+  {
+    "html": "",
+    "id": "spec-31-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "<a href=\"&ouml;&ouml;.html\">\n"
+  },
+  {
+    "html": "<p><a href=\"/föö\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-32-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "[foo](/f&ouml;&ouml; \"f&ouml;&ouml;\")\n"
+  },
+  {
+    "html": "<p><a href=\"/föö\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-33-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "[foo]\n\n[foo]: /f&ouml;&ouml; \"f&ouml;&ouml;\"\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre>",
+    "id": "spec-34-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "``` f&ouml;&ouml;\nfoo\n```\n"
+  },
+  {
+    "html": "<p><code>f&amp;ouml;&amp;ouml;</code></p>",
+    "id": "spec-35-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "`f&ouml;&ouml;`\n"
+  },
+  {
+    "html": "<pre><code>f&amp;ouml;f&amp;ouml;\n</code></pre>",
+    "id": "spec-36-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "    f&ouml;f&ouml;\n"
+  },
+  {
+    "html": "<p>*foo*\n<em>foo</em></p>",
+    "id": "spec-37-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&#42;foo&#42;\n*foo*\n"
+  },
+  {
+    "html": "<p>* foo</p><ul><li>foo</li></ul>",
+    "id": "spec-38-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&#42; foo\n\n* foo\n"
+  },
+  {
+    "html": "<p>foo\n\nbar</p>",
+    "id": "spec-39-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "foo&#10;&#10;bar\n"
+  },
+  {
+    "html": "<p>\tfoo</p>",
+    "id": "spec-40-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "&#9;foo\n"
+  },
+  {
+    "html": "<p>[a](url \"tit\")</p>",
+    "id": "spec-41-Entity_and_numeric_character_references",
+    "kind": "doc",
+    "text": "[a](url &quot;tit&quot;)\n"
+  },
+  {
+    "html": "<ul><li>`one</li><li>two`</li></ul>",
+    "id": "spec-42-Precedence",
+    "kind": "doc",
+    "text": "- `one\n- two`\n"
+  },
+  {
+    "html": "<hr><hr><hr>",
+    "id": "spec-43-Thematic_breaks",
+    "kind": "doc",
+    "text": "***\n---\n___\n"
+  },
+  {
+    "html": "<p>+++</p>",
+    "id": "spec-44-Thematic_breaks",
+    "kind": "doc",
+    "text": "+++\n"
+  },
+  {
+    "html": "<p>===</p>",
+    "id": "spec-45-Thematic_breaks",
+    "kind": "doc",
+    "text": "===\n"
+  },
+  {
+    "html": "<p>–\n**\n__</p>",
+    "id": "spec-46-Thematic_breaks",
+    "kind": "doc",
+    "text": "--\n**\n__\n"
+  },
+  {
+    "html": "<hr><hr><hr>",
+    "id": "spec-47-Thematic_breaks",
+    "kind": "doc",
+    "text": " ***\n  ***\n   ***\n"
+  },
+  {
+    "html": "<pre><code>***\n</code></pre>",
+    "id": "spec-48-Thematic_breaks",
+    "kind": "doc",
+    "text": "    ***\n"
+  },
+  {
+    "html": "<p>Foo\n***</p>",
+    "id": "spec-49-Thematic_breaks",
+    "kind": "doc",
+    "text": "Foo\n    ***\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-50-Thematic_breaks",
+    "kind": "doc",
+    "text": "_____________________________________\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-51-Thematic_breaks",
+    "kind": "doc",
+    "text": " - - -\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-52-Thematic_breaks",
+    "kind": "doc",
+    "text": " **  * ** * ** * **\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-53-Thematic_breaks",
+    "kind": "doc",
+    "text": "-     -      -      -\n"
+  },
+  {
+    "html": "<hr>",
+    "id": "spec-54-Thematic_breaks",
+    "kind": "doc",
+    "text": "- - - -    \n"
+  },
+  {
+    "html": "<p>_ _ _ _ a</p><p>a——</p><p>—a—</p>",
+    "id": "spec-55-Thematic_breaks",
+    "kind": "doc",
+    "text": "_ _ _ _ a\n\na------\n\n---a---\n"
+  },
+  {
+    "html": "<p><em>-</em></p>",
+    "id": "spec-56-Thematic_breaks",
+    "kind": "doc",
+    "text": " *-*\n"
+  },
+  {
+    "html": "<ul><li>foo</li></ul><hr><ul><li>bar</li></ul>",
+    "id": "spec-57-Thematic_breaks",
+    "kind": "doc",
+    "text": "- foo\n***\n- bar\n"
+  },
+  {
+    "html": "<p>Foo</p><hr><p>bar</p>",
+    "id": "spec-58-Thematic_breaks",
+    "kind": "doc",
+    "text": "Foo\n***\nbar\n"
+  },
+  {
+    "html": "<h2>Foo</h2><p>bar</p>",
+    "id": "spec-59-Thematic_breaks",
+    "kind": "doc",
+    "text": "Foo\n---\nbar\n"
+  },
+  {
+    "html": "<ul><li>Foo</li></ul><hr><ul><li>Bar</li></ul>",
+    "id": "spec-60-Thematic_breaks",
+    "kind": "doc",
+    "text": "* Foo\n* * *\n* Bar\n"
+  },
+  {
+    "html": "<ul><li>Foo</li><li><hr></li></ul>",
+    "id": "spec-61-Thematic_breaks",
+    "kind": "doc",
+    "text": "- Foo\n- * * *\n"
+  },
+  {
+    "html": "<h1>foo</h1><h2>foo</h2><h3>foo</h3><h4>foo</h4><h5>foo</h5><h6>foo</h6>",
+    "id": "spec-62-ATX_headings",
+    "kind": "doc",
+    "text": "# foo\n## foo\n### foo\n#### foo\n##### foo\n###### foo\n"
+  },
+  {
+    "html": "<p>####### foo</p>",
+    "id": "spec-63-ATX_headings",
+    "kind": "doc",
+    "text": "####### foo\n"
+  },
+  {
+    "html": "<p>#5 bolt</p><p>#hashtag</p>",
+    "id": "spec-64-ATX_headings",
+    "kind": "doc",
+    "text": "#5 bolt\n\n#hashtag\n"
+  },
+  {
+    "html": "<p>## foo</p>",
+    "id": "spec-65-ATX_headings",
+    "kind": "doc",
+    "text": "\\## foo\n"
+  },
+  {
+    "html": "<h1>foo <em>bar</em> *baz*</h1>",
+    "id": "spec-66-ATX_headings",
+    "kind": "doc",
+    "text": "# foo *bar* \\*baz\\*\n"
+  },
+  {
+    "html": "<h1>foo</h1>",
+    "id": "spec-67-ATX_headings",
+    "kind": "doc",
+    "text": "#                  foo                     \n"
+  },
+  {
+    "html": "<h3>foo</h3><h2>foo</h2><h1>foo</h1>",
+    "id": "spec-68-ATX_headings",
+    "kind": "doc",
+    "text": " ### foo\n  ## foo\n   # foo\n"
+  },
+  {
+    "html": "<pre><code># foo\n</code></pre>",
+    "id": "spec-69-ATX_headings",
+    "kind": "doc",
+    "text": "    # foo\n"
+  },
+  {
+    "html": "<p>foo\n# bar</p>",
+    "id": "spec-70-ATX_headings",
+    "kind": "doc",
+    "text": "foo\n    # bar\n"
+  },
+  {
+    "html": "<h2>foo</h2><h3>bar</h3>",
+    "id": "spec-71-ATX_headings",
+    "kind": "doc",
+    "text": "## foo ##\n  ###   bar    ###\n"
+  },
+  {
+    "html": "<h1>foo</h1><h5>foo</h5>",
+    "id": "spec-72-ATX_headings",
+    "kind": "doc",
+    "text": "# foo ##################################\n##### foo ##\n"
+  },
+  {
+    "html": "<h3>foo</h3>",
+    "id": "spec-73-ATX_headings",
+    "kind": "doc",
+    "text": "### foo ###     \n"
+  },
+  {
+    "html": "<h3>foo ### b</h3>",
+    "id": "spec-74-ATX_headings",
+    "kind": "doc",
+    "text": "### foo ### b\n"
+  },
+  {
+    "html": "<h1>foo#</h1>",
+    "id": "spec-75-ATX_headings",
+    "kind": "doc",
+    "text": "# foo#\n"
+  },
+  {
+    "html": "<h3>foo ###</h3><h2>foo ###</h2><h1>foo #</h1>",
+    "id": "spec-76-ATX_headings",
+    "kind": "doc",
+    "text": "### foo \\###\n## foo #\\##\n# foo \\#\n"
+  },
+  {
+    "html": "<hr><h2>foo</h2><hr>",
+    "id": "spec-77-ATX_headings",
+    "kind": "doc",
+    "text": "****\n## foo\n****\n"
+  },
+  {
+    "html": "<p>Foo bar</p><h1>baz</h1><p>Bar foo</p>",
+    "id": "spec-78-ATX_headings",
+    "kind": "doc",
+    "text": "Foo bar\n# baz\nBar foo\n"
+  },
+  {
+    "html": "<h2></h2><h1></h1><h3></h3>",
+    "id": "spec-79-ATX_headings",
+    "kind": "doc",
+    "text": "## \n#\n### ###\n"
+  },
+  {
+    "html": "<h1>Foo <em>bar</em></h1><h2>Foo <em>bar</em></h2>",
+    "id": "spec-80-Setext_headings",
+    "kind": "doc",
+    "text": "Foo *bar*\n=========\n\nFoo *bar*\n---------\n"
+  },
+  {
+    "html": "<h1>Foo <em>bar\nbaz</em></h1>",
+    "id": "spec-81-Setext_headings",
+    "kind": "doc",
+    "text": "Foo *bar\nbaz*\n====\n"
+  },
+  {
+    "html": "<h1>Foo <em>bar\nbaz</em></h1>",
+    "id": "spec-82-Setext_headings",
+    "kind": "doc",
+    "text": "  Foo *bar\nbaz*\t\n====\n"
+  },
+  {
+    "html": "<h2>Foo</h2><h1>Foo</h1>",
+    "id": "spec-83-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\n-------------------------\n\nFoo\n=\n"
+  },
+  {
+    "html": "<h2>Foo</h2><h2>Foo</h2><h1>Foo</h1>",
+    "id": "spec-84-Setext_headings",
+    "kind": "doc",
+    "text": "   Foo\n---\n\n  Foo\n-----\n\n  Foo\n  ===\n"
+  },
+  {
+    "html": "<pre><code>Foo\n---\n\nFoo\n</code></pre><hr>",
+    "id": "spec-85-Setext_headings",
+    "kind": "doc",
+    "text": "    Foo\n    ---\n\n    Foo\n---\n"
+  },
+  {
+    "html": "<h2>Foo</h2>",
+    "id": "spec-86-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\n   ----      \n"
+  },
+  {
+    "html": "<p>Foo\n—</p>",
+    "id": "spec-87-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\n    ---\n"
+  },
+  {
+    "html": "<p>Foo\n= =</p><p>Foo</p><hr>",
+    "id": "spec-88-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\n= =\n\nFoo\n--- -\n"
+  },
+  {
+    "html": "<h2>Foo</h2>",
+    "id": "spec-89-Setext_headings",
+    "kind": "doc",
+    "text": "Foo  \n-----\n"
+  },
+  {
+    "html": "<h2>Foo\\</h2>",
+    "id": "spec-90-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\\\n----\n"
+  },
+  {
+    "html": "<h2>`Foo</h2><p>`</p><h2>&lt;a title=“a lot</h2><p>of dashes“/&gt;</p>",
+    "id": "spec-91-Setext_headings",
+    "kind": "doc",
+    "text": "`Foo\n----\n`\n\n<a title=\"a lot\n---\nof dashes\"/>\n"
+  },
+  {
+    "html": "<blockquote><p>Foo</p></blockquote><hr>",
+    "id": "spec-92-Setext_headings",
+    "kind": "doc",
+    "text": "> Foo\n---\n"
+  },
+  {
+    "html": "<blockquote><p>foo\nbar\n===</p></blockquote>",
+    "id": "spec-93-Setext_headings",
+    "kind": "doc",
+    "text": "> foo\nbar\n===\n"
+  },
+  {
+    "html": "<ul><li>Foo</li></ul><hr>",
+    "id": "spec-94-Setext_headings",
+    "kind": "doc",
+    "text": "- Foo\n---\n"
+  },
+  {
+    "html": "<h2>Foo\nBar</h2>",
+    "id": "spec-95-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\nBar\n---\n"
+  },
+  {
+    "html": "Foo\n<h2>Bar</h2><p>Baz</p>",
+    "id": "spec-96-Setext_headings",
+    "kind": "doc",
+    "text": "---\nFoo\n---\nBar\n---\nBaz\n"
+  },
+  {
+    "html": "<p>====</p>",
+    "id": "spec-97-Setext_headings",
+    "kind": "doc",
+    "text": "\n====\n"
+  },
+  {
+    "html": "<hr><hr>",
+    "id": "spec-98-Setext_headings",
+    "kind": "doc",
+    "text": "---\n---\n"
+  },
+  {
+    "html": "<ul><li>foo</li></ul><hr>",
+    "id": "spec-99-Setext_headings",
+    "kind": "doc",
+    "text": "- foo\n-----\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre><hr>",
+    "id": "spec-100-Setext_headings",
+    "kind": "doc",
+    "text": "    foo\n---\n"
+  },
+  {
+    "html": "<blockquote><p>foo</p></blockquote><hr>",
+    "id": "spec-101-Setext_headings",
+    "kind": "doc",
+    "text": "> foo\n-----\n"
+  },
+  {
+    "html": "<h2>&gt; foo</h2>",
+    "id": "spec-102-Setext_headings",
+    "kind": "doc",
+    "text": "\\> foo\n------\n"
+  },
+  {
+    "html": "<p>Foo</p><h2>bar</h2><p>baz</p>",
+    "id": "spec-103-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\n\nbar\n---\nbaz\n"
+  },
+  {
+    "html": "<p>Foo\nbar</p><hr><p>baz</p>",
+    "id": "spec-104-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\nbar\n\n---\n\nbaz\n"
+  },
+  {
+    "html": "<p>Foo\nbar</p><hr><p>baz</p>",
+    "id": "spec-105-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\nbar\n* * *\nbaz\n"
+  },
+  {
+    "html": "<p>Foo\nbar\n-–\nbaz</p>",
+    "id": "spec-106-Setext_headings",
+    "kind": "doc",
+    "text": "Foo\nbar\n\\---\nbaz\n"
+  },
+  {
+    "html": "<pre><code>a simple\n  indented code block\n</code></pre>",
+    "id": "spec-107-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    a simple\n      indented code block\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><p>bar</p></li></ul>",
+    "id": "spec-108-Indented_code_blocks",
+    "kind": "doc",
+    "text": "  - foo\n\n    bar\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>foo</p><ul><li>bar</li></ul></li></ol>",
+    "id": "spec-109-Indented_code_blocks",
+    "kind": "doc",
+    "text": "1.  foo\n\n    - bar\n"
+  },
+  {
+    "html": "<pre><code>&lt;a/&gt;\n*hi*\n\n- one\n</code></pre>",
+    "id": "spec-110-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    <a/>\n    *hi*\n\n    - one\n"
+  },
+  {
+    "html": "<pre><code>chunk1\n\nchunk2\n\n\n\nchunk3\n</code></pre>",
+    "id": "spec-111-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    chunk1\n\n    chunk2\n  \n \n \n    chunk3\n"
+  },
+  {
+    "html": "<pre><code>chunk1\n  \n  chunk2\n</code></pre>",
+    "id": "spec-112-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    chunk1\n      \n      chunk2\n"
+  },
+  {
+    "html": "<p>Foo\nbar</p>",
+    "id": "spec-113-Indented_code_blocks",
+    "kind": "doc",
+    "text": "Foo\n    bar\n\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre><p>bar</p>",
+    "id": "spec-114-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    foo\nbar\n"
+  },
+  {
+    "html": "<h1>Heading</h1><pre><code>foo\n</code></pre><h2>Heading</h2><pre><code>foo\n</code></pre><hr>",
+    "id": "spec-115-Indented_code_blocks",
+    "kind": "doc",
+    "text": "# Heading\n    foo\nHeading\n------\n    foo\n----\n"
+  },
+  {
+    "html": "<pre><code>    foo\nbar\n</code></pre>",
+    "id": "spec-116-Indented_code_blocks",
+    "kind": "doc",
+    "text": "        foo\n    bar\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre>",
+    "id": "spec-117-Indented_code_blocks",
+    "kind": "doc",
+    "text": "\n    \n    foo\n    \n\n"
+  },
+  {
+    "html": "<pre><code>foo  \n</code></pre>",
+    "id": "spec-118-Indented_code_blocks",
+    "kind": "doc",
+    "text": "    foo  \n"
+  },
+  {
+    "html": "<pre><code>&lt;\n &gt;\n</code></pre>",
+    "id": "spec-119-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\n<\n >\n```\n"
+  },
+  {
+    "html": "<pre><code>&lt;\n &gt;\n</code></pre>",
+    "id": "spec-120-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~\n<\n >\n~~~\n"
+  },
+  {
+    "html": "<p><code>foo</code></p>",
+    "id": "spec-121-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "``\nfoo\n``\n"
+  },
+  {
+    "html": "<pre><code>aaa\n~~~\n</code></pre>",
+    "id": "spec-122-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\naaa\n~~~\n```\n"
+  },
+  {
+    "html": "<pre><code>aaa\n```\n</code></pre>",
+    "id": "spec-123-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~\naaa\n```\n~~~\n"
+  },
+  {
+    "html": "<pre><code>aaa\n```\n</code></pre>",
+    "id": "spec-124-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "````\naaa\n```\n``````\n"
+  },
+  {
+    "html": "<pre><code>aaa\n~~~\n</code></pre>",
+    "id": "spec-125-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~~\naaa\n~~~\n~~~~\n"
+  },
+  {
+    "html": "<pre><code></code></pre>",
+    "id": "spec-126-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\n"
+  },
+  {
+    "html": "<pre><code>\n```\naaa\n</code></pre>",
+    "id": "spec-127-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "`````\n\n```\naaa\n"
+  },
+  {
+    "html": "<blockquote><pre><code>aaa\n</code></pre></blockquote><p>bbb</p>",
+    "id": "spec-128-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "> ```\n> aaa\n\nbbb\n"
+  },
+  {
+    "html": "<pre><code>\n  \n</code></pre>",
+    "id": "spec-129-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\n\n  \n```\n"
+  },
+  {
+    "html": "<pre><code></code></pre>",
+    "id": "spec-130-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\n```\n"
+  },
+  {
+    "html": "<pre><code>aaa\naaa\n</code></pre>",
+    "id": "spec-131-Fenced_code_blocks",
+    "kind": "doc",
+    "text": " ```\n aaa\naaa\n```\n"
+  },
+  {
+    "html": "<pre><code>aaa\naaa\naaa\n</code></pre>",
+    "id": "spec-132-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "  ```\naaa\n  aaa\naaa\n  ```\n"
+  },
+  {
+    "html": "<pre><code>aaa\n aaa\naaa\n</code></pre>",
+    "id": "spec-133-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "   ```\n   aaa\n    aaa\n  aaa\n   ```\n"
+  },
+  {
+    "html": "<pre><code>```\naaa\n```\n</code></pre>",
+    "id": "spec-134-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "    ```\n    aaa\n    ```\n"
+  },
+  {
+    "html": "<pre><code>aaa\n</code></pre>",
+    "id": "spec-135-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\naaa\n  ```\n"
+  },
+  {
+    "html": "<pre><code>aaa\n</code></pre>",
+    "id": "spec-136-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "   ```\naaa\n  ```\n"
+  },
+  {
+    "html": "<pre><code>aaa\n    ```\n</code></pre>",
+    "id": "spec-137-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\naaa\n    ```\n"
+  },
+  {
+    "html": "<p><code> </code>\naaa</p>",
+    "id": "spec-138-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "``` ```\naaa\n"
+  },
+  {
+    "html": "<pre><code>aaa\n~~~ ~~\n</code></pre>",
+    "id": "spec-139-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~~~~\naaa\n~~~ ~~\n"
+  },
+  {
+    "html": "<p>foo</p><pre><code>bar\n</code></pre><p>baz</p>",
+    "id": "spec-140-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "foo\n```\nbar\n```\nbaz\n"
+  },
+  {
+    "html": "<h2>foo</h2><pre><code>bar\n</code></pre><h1>baz</h1>",
+    "id": "spec-141-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "foo\n---\n~~~\nbar\n~~~\n# baz\n"
+  },
+  {
+    "html": "<pre><code>def foo(x)\n  return 3\nend\n</code></pre>",
+    "id": "spec-142-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```ruby\ndef foo(x)\n  return 3\nend\n```\n"
+  },
+  {
+    "html": "<pre><code>def foo(x)\n  return 3\nend\n</code></pre>",
+    "id": "spec-143-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~~    ruby startline=3 $%@#$\ndef foo(x)\n  return 3\nend\n~~~~~~~\n"
+  },
+  {
+    "html": "<pre><code></code></pre>",
+    "id": "spec-144-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "````;\n````\n"
+  },
+  {
+    "html": "<p><code>aa</code>\nfoo</p>",
+    "id": "spec-145-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "``` aa ```\nfoo\n"
+  },
+  {
+    "html": "<pre><code>foo\n</code></pre>",
+    "id": "spec-146-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "~~~ aa ``` ~~~\nfoo\n~~~\n"
+  },
+  {
+    "html": "<pre><code>``` aaa\n</code></pre>",
+    "id": "spec-147-Fenced_code_blocks",
+    "kind": "doc",
+    "text": "```\n``` aaa\n```\n"
+  },
+  {
+    "html": "<p><em>world</em>.\n</p>",
+    "id": "spec-148-HTML_blocks",
+    "kind": "doc",
+    "text": "<table><tr><td>\n<pre>\n**Hello**,\n\n_world_.\n</pre>\n</td></tr></table>\n"
+  },
+  {
+    "html": "<p>okay.</p>",
+    "id": "spec-149-HTML_blocks",
+    "kind": "doc",
+    "text": "<table>\n  <tr>\n    <td>\n           hi\n    </td>\n  </tr>\n</table>\n\nokay.\n"
+  },
+  {
+    "html": " ",
+    "id": "spec-150-HTML_blocks",
+    "kind": "doc",
+    "text": " <div>\n  *hello*\n         <foo><a>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-151-HTML_blocks",
+    "kind": "doc",
+    "text": "</div>\n*foo*\n"
+  },
+  {
+    "html": "<p><em>Markdown</em></p>",
+    "id": "spec-152-HTML_blocks",
+    "kind": "doc",
+    "text": "<DIV CLASS=\"foo\">\n\n*Markdown*\n\n</DIV>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-153-HTML_blocks",
+    "kind": "doc",
+    "text": "<div id=\"foo\"\n  class=\"bar\">\n</div>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-154-HTML_blocks",
+    "kind": "doc",
+    "text": "<div id=\"foo\" class=\"bar\n  baz\">\n</div>\n"
+  },
+  {
+    "html": "<p><em>bar</em></p>",
+    "id": "spec-155-HTML_blocks",
+    "kind": "doc",
+    "text": "<div>\n*foo*\n\n*bar*\n"
+  },
+  {
+    "html": "",
+    "id": "spec-156-HTML_blocks",
+    "kind": "doc",
+    "text": "<div id=\"foo\"\n*hi*\n"
+  },
+  {
+    "html": "",
+    "id": "spec-157-HTML_blocks",
+    "kind": "doc",
+    "text": "<div class\nfoo\n"
+  },
+  {
+    "html": "",
+    "id": "spec-158-HTML_blocks",
+    "kind": "doc",
+    "text": "<div *???-&&&-<---\n*foo*\n"
+  },
+  {
+    "html": "",
+    "id": "spec-159-HTML_blocks",
+    "kind": "doc",
+    "text": "<div><a href=\"bar\">*foo*</a></div>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-160-HTML_blocks",
+    "kind": "doc",
+    "text": "<table><tr><td>\nfoo\n</td></tr></table>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-161-HTML_blocks",
+    "kind": "doc",
+    "text": "<div></div>\n``` c\nint x = 33;\n```\n"
+  },
+  {
+    "html": "",
+    "id": "spec-162-HTML_blocks",
+    "kind": "doc",
+    "text": "<a href=\"foo\">\n*bar*\n</a>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-163-HTML_blocks",
+    "kind": "doc",
+    "text": "<Warning>\n*bar*\n</Warning>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-164-HTML_blocks",
+    "kind": "doc",
+    "text": "<i class=\"foo\">\n*bar*\n</i>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-165-HTML_blocks",
+    "kind": "doc",
+    "text": "</ins>\n*bar*\n"
+  },
+  {
+    "html": "",
+    "id": "spec-166-HTML_blocks",
+    "kind": "doc",
+    "text": "<del>\n*foo*\n</del>\n"
+  },
+  {
+    "html": "<p><em>foo</em></p>",
+    "id": "spec-167-HTML_blocks",
+    "kind": "doc",
+    "text": "<del>\n\n*foo*\n\n</del>\n"
+  },
+  {
+    "html": "<p><em>foo</em></p>",
+    "id": "spec-168-HTML_blocks",
+    "kind": "doc",
+    "text": "<del>*foo*</del>\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-169-HTML_blocks",
+    "kind": "doc",
+    "text": "<pre language=\"haskell\"><code>\nimport Text.HTML.TagSoup\n\nmain :: IO ()\nmain = print $ parseTags tags\n</code></pre>\nokay\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-170-HTML_blocks",
+    "kind": "doc",
+    "text": "<script type=\"text/javascript\">\n// JavaScript example\n\ndocument.getElementById(\"demo\").innerHTML = \"Hello JavaScript!\";\n</script>\nokay\n"
+  },
+  {
+    "html": "",
+    "id": "spec-171-HTML_blocks",
+    "kind": "doc",
+    "text": "<textarea>\n\n*foo*\n\n_bar_\n\n</textarea>\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-172-HTML_blocks",
+    "kind": "doc",
+    "text": "<style\n  type=\"text/css\">\nh1 {color:red;}\n\np {color:blue;}\n</style>\nokay\n"
+  },
+  {
+    "html": "",
+    "id": "spec-173-HTML_blocks",
+    "kind": "doc",
+    "text": "<style\n  type=\"text/css\">\n\nfoo\n"
+  },
+  {
+    "html": "<blockquote></blockquote><p>bar</p>",
+    "id": "spec-174-HTML_blocks",
+    "kind": "doc",
+    "text": "> <div>\n> foo\n\nbar\n"
+  },
+  {
+    "html": "<ul><li></li><li>foo</li></ul>",
+    "id": "spec-175-HTML_blocks",
+    "kind": "doc",
+    "text": "- <div>\n- foo\n"
+  },
+  {
+    "html": "<p><em>foo</em></p>",
+    "id": "spec-176-HTML_blocks",
+    "kind": "doc",
+    "text": "<style>p{color:red;}</style>\n*foo*\n"
+  },
+  {
+    "html": "<p><em>baz</em></p>",
+    "id": "spec-177-HTML_blocks",
+    "kind": "doc",
+    "text": "<!-- foo -->*bar*\n*baz*\n"
+  },
+  {
+    "html": "",
+    "id": "spec-178-HTML_blocks",
+    "kind": "doc",
+    "text": "<script>\nfoo\n</script>1. *bar*\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-179-HTML_blocks",
+    "kind": "doc",
+    "text": "<!-- Foo\n\nbar\n   baz -->\nokay\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-180-HTML_blocks",
+    "kind": "doc",
+    "text": "<?php\n\n  echo '>';\n\n?>\nokay\n"
+  },
+  {
+    "html": "",
+    "id": "spec-181-HTML_blocks",
+    "kind": "doc",
+    "text": "<!DOCTYPE html>\n"
+  },
+  {
+    "html": "<p>okay</p>",
+    "id": "spec-182-HTML_blocks",
+    "kind": "doc",
+    "text": "<![CDATA[\nfunction matchwo(a,b)\n{\n  if (a < b && a < 0) then {\n    return 1;\n\n  } else {\n\n    return 0;\n  }\n}\n]]>\nokay\n"
+  },
+  {
+    "html": "  <pre><code>&lt;!-- foo --&gt;\n</code></pre>",
+    "id": "spec-183-HTML_blocks",
+    "kind": "doc",
+    "text": "  <!-- foo -->\n\n    <!-- foo -->\n"
+  },
+  {
+    "html": "  <pre><code>&lt;div&gt;\n</code></pre>",
+    "id": "spec-184-HTML_blocks",
+    "kind": "doc",
+    "text": "  <div>\n\n    <div>\n"
+  },
+  {
+    "html": "<p>Foo</p>",
+    "id": "spec-185-HTML_blocks",
+    "kind": "doc",
+    "text": "Foo\n<div>\nbar\n</div>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-186-HTML_blocks",
+    "kind": "doc",
+    "text": "<div>\nbar\n</div>\n*foo*\n"
+  },
+  {
+    "html": "<p>Foo\n\nbaz</p>",
+    "id": "spec-187-HTML_blocks",
+    "kind": "doc",
+    "text": "Foo\n<a href=\"bar\">\nbaz\n"
+  },
+  {
+    "html": "<p><em>Emphasized</em> text.</p>",
+    "id": "spec-188-HTML_blocks",
+    "kind": "doc",
+    "text": "<div>\n\n*Emphasized* text.\n\n</div>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-189-HTML_blocks",
+    "kind": "doc",
+    "text": "<div>\n*Emphasized* text.\n</div>\n"
+  },
+  {
+    "html": "",
+    "id": "spec-190-HTML_blocks",
+    "kind": "doc",
+    "text": "<table>\n\n<tr>\n\n<td>\nHi\n</td>\n\n</tr>\n\n</table>\n"
+  },
+  {
+    "html": "  <pre><code>&lt;td&gt;\n  Hi\n&lt;/td&gt;\n</code></pre>  ",
+    "id": "spec-191-HTML_blocks",
+    "kind": "doc",
+    "text": "<table>\n\n  <tr>\n\n    <td>\n      Hi\n    </td>\n\n  </tr>\n\n</table>\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-192-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url \"title\"\n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-193-Link_reference_definitions",
+    "kind": "doc",
+    "text": "   [foo]: \n      /url  \n           'the title'  \n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"my_(url)\" rel=\"noopener noreferrer\">Foo*bar]</a></p>",
+    "id": "spec-194-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[Foo*bar\\]]:my_(url) 'title (with parens)'\n\n[Foo*bar\\]]\n"
+  },
+  {
+    "html": "<p><a href=\"my url\" rel=\"noopener noreferrer\">Foo bar</a></p>",
+    "id": "spec-195-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[Foo bar]:\n<my url>\n'title'\n\n[Foo bar]\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-196-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url '\ntitle\nline1\nline2\n'\n\n[foo]\n"
+  },
+  {
+    "html": "<p>[foo]: /url ’title</p><p>with blank line’</p><p>[foo]</p>",
+    "id": "spec-197-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url 'title\n\nwith blank line'\n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-198-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]:\n/url\n\n[foo]\n"
+  },
+  {
+    "html": "<p>[foo]:</p><p>[foo]</p>",
+    "id": "spec-199-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]:\n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-200-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: <>\n\n[foo]\n"
+  },
+  {
+    "html": "<p>[foo]: (baz)</p><p>[foo]</p>",
+    "id": "spec-201-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: <bar>(baz)\n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"/url\\bar*baz\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-202-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url\\bar\\*baz \"foo\\\"bar\\baz\"\n\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-203-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]\n\n[foo]: url\n"
+  },
+  {
+    "html": "<p><a href=\"first\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-204-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]\n\n[foo]: first\n[foo]: second\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">Foo</a></p>",
+    "id": "spec-205-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[FOO]: /url\n\n[Foo]\n"
+  },
+  {
+    "html": "<p><a href=\"/φου\" rel=\"noopener noreferrer\">αγω</a></p>",
+    "id": "spec-206-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[ΑΓΩ]: /φου\n\n[αγω]\n"
+  },
+  {
+    "html": "",
+    "id": "spec-207-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url\n"
+  },
+  {
+    "html": "<p>bar</p>",
+    "id": "spec-208-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[\nfoo\n]: /url\nbar\n"
+  },
+  {
+    "html": "<p>[foo]: /url “title” ok</p>",
+    "id": "spec-209-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url \"title\" ok\n"
+  },
+  {
+    "html": "<p>“title” ok</p>",
+    "id": "spec-210-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url\n\"title\" ok\n"
+  },
+  {
+    "html": "<pre><code>[foo]: /url \"title\"\n</code></pre><p>[foo]</p>",
+    "id": "spec-211-Link_reference_definitions",
+    "kind": "doc",
+    "text": "    [foo]: /url \"title\"\n\n[foo]\n"
+  },
+  {
+    "html": "<pre><code>[foo]: /url\n</code></pre><p>[foo]</p>",
+    "id": "spec-212-Link_reference_definitions",
+    "kind": "doc",
+    "text": "```\n[foo]: /url\n```\n\n[foo]\n"
+  },
+  {
+    "html": "<p>Foo\n[bar]: /baz</p><p>[bar]</p>",
+    "id": "spec-213-Link_reference_definitions",
+    "kind": "doc",
+    "text": "Foo\n[bar]: /baz\n\n[bar]\n"
+  },
+  {
+    "html": "<h1><a href=\"/url\" rel=\"noopener noreferrer\">Foo</a></h1><blockquote><p>bar</p></blockquote>",
+    "id": "spec-214-Link_reference_definitions",
+    "kind": "doc",
+    "text": "# [Foo]\n[foo]: /url\n> bar\n"
+  },
+  {
+    "html": "<h1>bar</h1><p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-215-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url\nbar\n===\n[foo]\n"
+  },
+  {
+    "html": "<p>===\n<a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-216-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /url\n===\n[foo]\n"
+  },
+  {
+    "html": "<p><a href=\"/foo-url\" rel=\"noopener noreferrer\">foo</a>,\n<a href=\"/bar-url\" rel=\"noopener noreferrer\">bar</a>,\n<a href=\"/baz-url\" rel=\"noopener noreferrer\">baz</a></p>",
+    "id": "spec-217-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]: /foo-url \"foo\"\n[bar]: /bar-url\n  \"bar\"\n[baz]: /baz-url\n\n[foo],\n[bar],\n[baz]\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p><blockquote></blockquote>",
+    "id": "spec-218-Link_reference_definitions",
+    "kind": "doc",
+    "text": "[foo]\n\n> [foo]: /url\n"
+  },
+  {
+    "html": "<p>aaa</p><p>bbb</p>",
+    "id": "spec-219-Paragraphs",
+    "kind": "doc",
+    "text": "aaa\n\nbbb\n"
+  },
+  {
+    "html": "<p>aaa\nbbb</p><p>ccc\nddd</p>",
+    "id": "spec-220-Paragraphs",
+    "kind": "doc",
+    "text": "aaa\nbbb\n\nccc\nddd\n"
+  },
+  {
+    "html": "<p>aaa</p><p>bbb</p>",
+    "id": "spec-221-Paragraphs",
+    "kind": "doc",
+    "text": "aaa\n\n\nbbb\n"
+  },
+  {
+    "html": "<p>aaa\nbbb</p>",
+    "id": "spec-222-Paragraphs",
+    "kind": "doc",
+    "text": "  aaa\n bbb\n"
+  },
+  {
+    "html": "<p>aaa\nbbb\nccc</p>",
+    "id": "spec-223-Paragraphs",
+    "kind": "doc",
+    "text": "aaa\n             bbb\n                                       ccc\n"
+  },
+  {
+    "html": "<p>aaa\nbbb</p>",
+    "id": "spec-224-Paragraphs",
+    "kind": "doc",
+    "text": "   aaa\nbbb\n"
+  },
+  {
+    "html": "<pre><code>aaa\n</code></pre><p>bbb</p>",
+    "id": "spec-225-Paragraphs",
+    "kind": "doc",
+    "text": "    aaa\nbbb\n"
+  },
+  {
+    "html": "<p>aaa<br>bbb</p>",
+    "id": "spec-226-Paragraphs",
+    "kind": "doc",
+    "text": "aaa     \nbbb     \n"
+  },
+  {
+    "html": "<p>aaa</p><h1>aaa</h1>",
+    "id": "spec-227-Blank_lines",
+    "kind": "doc",
+    "text": "  \n\naaa\n  \n\n# aaa\n\n  \n"
+  },
+  {
+    "html": "<blockquote><h1>Foo</h1><p>bar\nbaz</p></blockquote>",
+    "id": "spec-228-Block_quotes",
+    "kind": "doc",
+    "text": "> # Foo\n> bar\n> baz\n"
+  },
+  {
+    "html": "<blockquote><h1>Foo</h1><p>bar\nbaz</p></blockquote>",
+    "id": "spec-229-Block_quotes",
+    "kind": "doc",
+    "text": "># Foo\n>bar\n> baz\n"
+  },
+  {
+    "html": "<blockquote><h1>Foo</h1><p>bar\nbaz</p></blockquote>",
+    "id": "spec-230-Block_quotes",
+    "kind": "doc",
+    "text": "   > # Foo\n   > bar\n > baz\n"
+  },
+  {
+    "html": "<pre><code>&gt; # Foo\n&gt; bar\n&gt; baz\n</code></pre>",
+    "id": "spec-231-Block_quotes",
+    "kind": "doc",
+    "text": "    > # Foo\n    > bar\n    > baz\n"
+  },
+  {
+    "html": "<blockquote><h1>Foo</h1><p>bar\nbaz</p></blockquote>",
+    "id": "spec-232-Block_quotes",
+    "kind": "doc",
+    "text": "> # Foo\n> bar\nbaz\n"
+  },
+  {
+    "html": "<blockquote><p>bar\nbaz\nfoo</p></blockquote>",
+    "id": "spec-233-Block_quotes",
+    "kind": "doc",
+    "text": "> bar\nbaz\n> foo\n"
+  },
+  {
+    "html": "<blockquote><p>foo</p></blockquote><hr>",
+    "id": "spec-234-Block_quotes",
+    "kind": "doc",
+    "text": "> foo\n---\n"
+  },
+  {
+    "html": "<blockquote><ul><li>foo</li></ul></blockquote><ul><li>bar</li></ul>",
+    "id": "spec-235-Block_quotes",
+    "kind": "doc",
+    "text": "> - foo\n- bar\n"
+  },
+  {
+    "html": "<blockquote><pre><code>foo\n</code></pre></blockquote><pre><code>bar\n</code></pre>",
+    "id": "spec-236-Block_quotes",
+    "kind": "doc",
+    "text": ">     foo\n    bar\n"
+  },
+  {
+    "html": "<blockquote><pre><code></code></pre></blockquote><p>foo</p><pre><code></code></pre>",
+    "id": "spec-237-Block_quotes",
+    "kind": "doc",
+    "text": "> ```\nfoo\n```\n"
+  },
+  {
+    "html": "<blockquote><p>foo\n- bar</p></blockquote>",
+    "id": "spec-238-Block_quotes",
+    "kind": "doc",
+    "text": "> foo\n    - bar\n"
+  },
+  {
+    "html": "<blockquote></blockquote>",
+    "id": "spec-239-Block_quotes",
+    "kind": "doc",
+    "text": ">\n"
+  },
+  {
+    "html": "<blockquote></blockquote>",
+    "id": "spec-240-Block_quotes",
+    "kind": "doc",
+    "text": ">\n>  \n> \n"
+  },
+  {
+    "html": "<blockquote><p>foo</p></blockquote>",
+    "id": "spec-241-Block_quotes",
+    "kind": "doc",
+    "text": ">\n> foo\n>  \n"
+  },
+  {
+    "html": "<blockquote><p>foo</p></blockquote><blockquote><p>bar</p></blockquote>",
+    "id": "spec-242-Block_quotes",
+    "kind": "doc",
+    "text": "> foo\n\n> bar\n"
+  },
+  {
+    "html": "<blockquote><p>foo\nbar</p></blockquote>",
+    "id": "spec-243-Block_quotes",
+    "kind": "doc",
+    "text": "> foo\n> bar\n"
+  },
+  {
+    "html": "<blockquote><p>foo</p><p>bar</p></blockquote>",
+    "id": "spec-244-Block_quotes",
+    "kind": "doc",
+    "text": "> foo\n>\n> bar\n"
+  },
+  {
+    "html": "<p>foo</p><blockquote><p>bar</p></blockquote>",
+    "id": "spec-245-Block_quotes",
+    "kind": "doc",
+    "text": "foo\n> bar\n"
+  },
+  {
+    "html": "<blockquote><p>aaa</p></blockquote><hr><blockquote><p>bbb</p></blockquote>",
+    "id": "spec-246-Block_quotes",
+    "kind": "doc",
+    "text": "> aaa\n***\n> bbb\n"
+  },
+  {
+    "html": "<blockquote><p>bar\nbaz</p></blockquote>",
+    "id": "spec-247-Block_quotes",
+    "kind": "doc",
+    "text": "> bar\nbaz\n"
+  },
+  {
+    "html": "<blockquote><p>bar</p></blockquote><p>baz</p>",
+    "id": "spec-248-Block_quotes",
+    "kind": "doc",
+    "text": "> bar\n\nbaz\n"
+  },
+  {
+    "html": "<blockquote><p>bar</p></blockquote><p>baz</p>",
+    "id": "spec-249-Block_quotes",
+    "kind": "doc",
+    "text": "> bar\n>\nbaz\n"
+  },
+  {
+    "html": "<blockquote><blockquote><blockquote><p>foo\nbar</p></blockquote></blockquote></blockquote>",
+    "id": "spec-250-Block_quotes",
+    "kind": "doc",
+    "text": "> > > foo\nbar\n"
+  },
+  {
+    "html": "<blockquote><blockquote><blockquote><p>foo\nbar\nbaz</p></blockquote></blockquote></blockquote>",
+    "id": "spec-251-Block_quotes",
+    "kind": "doc",
+    "text": ">>> foo\n> bar\n>>baz\n"
+  },
+  {
+    "html": "<blockquote><pre><code>code\n</code></pre></blockquote><blockquote><p>not code</p></blockquote>",
+    "id": "spec-252-Block_quotes",
+    "kind": "doc",
+    "text": ">     code\n\n>    not code\n"
+  },
+  {
+    "html": "<p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote>",
+    "id": "spec-253-List_items",
+    "kind": "doc",
+    "text": "A paragraph\nwith two lines.\n\n    indented code\n\n> A block quote.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote></li></ol>",
+    "id": "spec-254-List_items",
+    "kind": "doc",
+    "text": "1.  A paragraph\n    with two lines.\n\n        indented code\n\n    > A block quote.\n"
+  },
+  {
+    "html": "<ul><li>one</li></ul><p>two</p>",
+    "id": "spec-255-List_items",
+    "kind": "doc",
+    "text": "- one\n\n two\n"
+  },
+  {
+    "html": "<ul><li><p>one</p><p>two</p></li></ul>",
+    "id": "spec-256-List_items",
+    "kind": "doc",
+    "text": "- one\n\n  two\n"
+  },
+  {
+    "html": "<ul><li>one</li></ul><pre><code> two\n</code></pre>",
+    "id": "spec-257-List_items",
+    "kind": "doc",
+    "text": " -    one\n\n     two\n"
+  },
+  {
+    "html": "<ul><li><p>one</p><p>two</p></li></ul>",
+    "id": "spec-258-List_items",
+    "kind": "doc",
+    "text": " -    one\n\n      two\n"
+  },
+  {
+    "html": "<blockquote><blockquote><ol start=\"1\"><li><p>one</p><p>two</p></li></ol></blockquote></blockquote>",
+    "id": "spec-259-List_items",
+    "kind": "doc",
+    "text": "   > > 1.  one\n>>\n>>     two\n"
+  },
+  {
+    "html": "<blockquote><blockquote><ul><li>one</li></ul><p>two</p></blockquote></blockquote>",
+    "id": "spec-260-List_items",
+    "kind": "doc",
+    "text": ">>- one\n>>\n  >  > two\n"
+  },
+  {
+    "html": "<p>-one</p><p>2.two</p>",
+    "id": "spec-261-List_items",
+    "kind": "doc",
+    "text": "-one\n\n2.two\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><p>bar</p></li></ul>",
+    "id": "spec-262-List_items",
+    "kind": "doc",
+    "text": "- foo\n\n\n  bar\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>foo</p><pre><code>bar\n</code></pre><p>baz</p><blockquote><p>bam</p></blockquote></li></ol>",
+    "id": "spec-263-List_items",
+    "kind": "doc",
+    "text": "1.  foo\n\n    ```\n    bar\n    ```\n\n    baz\n\n    > bam\n"
+  },
+  {
+    "html": "<ul><li><p>Foo</p><pre><code>bar\n\n\nbaz\n</code></pre></li></ul>",
+    "id": "spec-264-List_items",
+    "kind": "doc",
+    "text": "- Foo\n\n      bar\n\n\n      baz\n"
+  },
+  {
+    "html": "<ol start=\"123456789\"><li>ok</li></ol>",
+    "id": "spec-265-List_items",
+    "kind": "doc",
+    "text": "123456789. ok\n"
+  },
+  {
+    "html": "<p>1234567890. not ok</p>",
+    "id": "spec-266-List_items",
+    "kind": "doc",
+    "text": "1234567890. not ok\n"
+  },
+  {
+    "html": "<ol start=\"0\"><li>ok</li></ol>",
+    "id": "spec-267-List_items",
+    "kind": "doc",
+    "text": "0. ok\n"
+  },
+  {
+    "html": "<ol start=\"3\"><li>ok</li></ol>",
+    "id": "spec-268-List_items",
+    "kind": "doc",
+    "text": "003. ok\n"
+  },
+  {
+    "html": "<p>-1. not ok</p>",
+    "id": "spec-269-List_items",
+    "kind": "doc",
+    "text": "-1. not ok\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><pre><code>bar\n</code></pre></li></ul>",
+    "id": "spec-270-List_items",
+    "kind": "doc",
+    "text": "- foo\n\n      bar\n"
+  },
+  {
+    "html": "<ol start=\"10\"><li><p>foo</p><pre><code>bar\n</code></pre></li></ol>",
+    "id": "spec-271-List_items",
+    "kind": "doc",
+    "text": "  10.  foo\n\n           bar\n"
+  },
+  {
+    "html": "<pre><code>indented code\n</code></pre><p>paragraph</p><pre><code>more code\n</code></pre>",
+    "id": "spec-272-List_items",
+    "kind": "doc",
+    "text": "    indented code\n\nparagraph\n\n    more code\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><pre><code>indented code\n</code></pre><p>paragraph</p><pre><code>more code\n</code></pre></li></ol>",
+    "id": "spec-273-List_items",
+    "kind": "doc",
+    "text": "1.     indented code\n\n   paragraph\n\n       more code\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><pre><code> indented code\n</code></pre><p>paragraph</p><pre><code>more code\n</code></pre></li></ol>",
+    "id": "spec-274-List_items",
+    "kind": "doc",
+    "text": "1.      indented code\n\n   paragraph\n\n       more code\n"
+  },
+  {
+    "html": "<p>foo</p><p>bar</p>",
+    "id": "spec-275-List_items",
+    "kind": "doc",
+    "text": "   foo\n\nbar\n"
+  },
+  {
+    "html": "<ul><li>foo</li></ul><p>bar</p>",
+    "id": "spec-276-List_items",
+    "kind": "doc",
+    "text": "-    foo\n\n  bar\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><p>bar</p></li></ul>",
+    "id": "spec-277-List_items",
+    "kind": "doc",
+    "text": "-  foo\n\n   bar\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li><pre><code>bar\n</code></pre></li><li><pre><code>baz\n</code></pre></li></ul>",
+    "id": "spec-278-List_items",
+    "kind": "doc",
+    "text": "-\n  foo\n-\n  ```\n  bar\n  ```\n-\n      baz\n"
+  },
+  {
+    "html": "<ul><li>foo</li></ul>",
+    "id": "spec-279-List_items",
+    "kind": "doc",
+    "text": "-   \n  foo\n"
+  },
+  {
+    "html": "<ul><li></li></ul><p>foo</p>",
+    "id": "spec-280-List_items",
+    "kind": "doc",
+    "text": "-\n\n  foo\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li></li><li>bar</li></ul>",
+    "id": "spec-281-List_items",
+    "kind": "doc",
+    "text": "- foo\n-\n- bar\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li></li><li>bar</li></ul>",
+    "id": "spec-282-List_items",
+    "kind": "doc",
+    "text": "- foo\n-   \n- bar\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li>foo</li><li></li><li>bar</li></ol>",
+    "id": "spec-283-List_items",
+    "kind": "doc",
+    "text": "1. foo\n2.\n3. bar\n"
+  },
+  {
+    "html": "<ul><li></li></ul>",
+    "id": "spec-284-List_items",
+    "kind": "doc",
+    "text": "*\n"
+  },
+  {
+    "html": "<p>foo\n*</p><p>foo\n1.</p>",
+    "id": "spec-285-List_items",
+    "kind": "doc",
+    "text": "foo\n*\n\nfoo\n1.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote></li></ol>",
+    "id": "spec-286-List_items",
+    "kind": "doc",
+    "text": " 1.  A paragraph\n     with two lines.\n\n         indented code\n\n     > A block quote.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote></li></ol>",
+    "id": "spec-287-List_items",
+    "kind": "doc",
+    "text": "  1.  A paragraph\n      with two lines.\n\n          indented code\n\n      > A block quote.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote></li></ol>",
+    "id": "spec-288-List_items",
+    "kind": "doc",
+    "text": "   1.  A paragraph\n       with two lines.\n\n           indented code\n\n       > A block quote.\n"
+  },
+  {
+    "html": "<pre><code>1.  A paragraph\n    with two lines.\n\n        indented code\n\n    &gt; A block quote.\n</code></pre>",
+    "id": "spec-289-List_items",
+    "kind": "doc",
+    "text": "    1.  A paragraph\n        with two lines.\n\n            indented code\n\n        > A block quote.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>A paragraph\nwith two lines.</p><pre><code>indented code\n</code></pre><blockquote><p>A block quote.</p></blockquote></li></ol>",
+    "id": "spec-290-List_items",
+    "kind": "doc",
+    "text": "  1.  A paragraph\nwith two lines.\n\n          indented code\n\n      > A block quote.\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li>A paragraph\nwith two lines.</li></ol>",
+    "id": "spec-291-List_items",
+    "kind": "doc",
+    "text": "  1.  A paragraph\n    with two lines.\n"
+  },
+  {
+    "html": "<blockquote><ol start=\"1\"><li><blockquote><p>Blockquote\ncontinued here.</p></blockquote></li></ol></blockquote>",
+    "id": "spec-292-List_items",
+    "kind": "doc",
+    "text": "> 1. > Blockquote\ncontinued here.\n"
+  },
+  {
+    "html": "<blockquote><ol start=\"1\"><li><blockquote><p>Blockquote\ncontinued here.</p></blockquote></li></ol></blockquote>",
+    "id": "spec-293-List_items",
+    "kind": "doc",
+    "text": "> 1. > Blockquote\n> continued here.\n"
+  },
+  {
+    "html": "<ul><li>foo<ul><li>bar<ul><li>baz<ul><li>boo</li></ul></li></ul></li></ul></li></ul>",
+    "id": "spec-294-List_items",
+    "kind": "doc",
+    "text": "- foo\n  - bar\n    - baz\n      - boo\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li>bar</li><li>baz</li><li>boo</li></ul>",
+    "id": "spec-295-List_items",
+    "kind": "doc",
+    "text": "- foo\n - bar\n  - baz\n   - boo\n"
+  },
+  {
+    "html": "<ol start=\"10\"><li>foo<ul><li>bar</li></ul></li></ol>",
+    "id": "spec-296-List_items",
+    "kind": "doc",
+    "text": "10) foo\n    - bar\n"
+  },
+  {
+    "html": "<ol start=\"10\"><li>foo</li></ol><ul><li>bar</li></ul>",
+    "id": "spec-297-List_items",
+    "kind": "doc",
+    "text": "10) foo\n   - bar\n"
+  },
+  {
+    "html": "<ul><li><ul><li>foo</li></ul></li></ul>",
+    "id": "spec-298-List_items",
+    "kind": "doc",
+    "text": "- - foo\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><ul><li><ol start=\"2\"><li>foo</li></ol></li></ul></li></ol>",
+    "id": "spec-299-List_items",
+    "kind": "doc",
+    "text": "1. - 2. foo\n"
+  },
+  {
+    "html": "<ul><li><h1>Foo</h1></li><li><h2>Bar</h2>baz</li></ul>",
+    "id": "spec-300-List_items",
+    "kind": "doc",
+    "text": "- # Foo\n- Bar\n  ---\n  baz\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li>bar</li></ul><ul><li>baz</li></ul>",
+    "id": "spec-301-Lists",
+    "kind": "doc",
+    "text": "- foo\n- bar\n+ baz\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li>foo</li><li>bar</li></ol><ol start=\"3\"><li>baz</li></ol>",
+    "id": "spec-302-Lists",
+    "kind": "doc",
+    "text": "1. foo\n2. bar\n3) baz\n"
+  },
+  {
+    "html": "<p>Foo</p><ul><li>bar</li><li>baz</li></ul>",
+    "id": "spec-303-Lists",
+    "kind": "doc",
+    "text": "Foo\n- bar\n- baz\n"
+  },
+  {
+    "html": "<p>The number of windows in my house is\n14.  The number of doors is 6.</p>",
+    "id": "spec-304-Lists",
+    "kind": "doc",
+    "text": "The number of windows in my house is\n14.  The number of doors is 6.\n"
+  },
+  {
+    "html": "<p>The number of windows in my house is</p><ol start=\"1\"><li>The number of doors is 6.</li></ol>",
+    "id": "spec-305-Lists",
+    "kind": "doc",
+    "text": "The number of windows in my house is\n1.  The number of doors is 6.\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p></li><li><p>bar</p></li><li><p>baz</p></li></ul>",
+    "id": "spec-306-Lists",
+    "kind": "doc",
+    "text": "- foo\n\n- bar\n\n\n- baz\n"
+  },
+  {
+    "html": "<ul><li>foo<ul><li>bar<ul><li><p>baz</p><p>bim</p></li></ul></li></ul></li></ul>",
+    "id": "spec-307-Lists",
+    "kind": "doc",
+    "text": "- foo\n  - bar\n    - baz\n\n\n      bim\n"
+  },
+  {
+    "html": "<ul><li>foo</li><li>bar</li></ul><ul><li>baz</li><li>bim</li></ul>",
+    "id": "spec-308-Lists",
+    "kind": "doc",
+    "text": "- foo\n- bar\n\n<!-- -->\n\n- baz\n- bim\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><p>notcode</p></li><li><p>foo</p></li></ul><pre><code>code\n</code></pre>",
+    "id": "spec-309-Lists",
+    "kind": "doc",
+    "text": "-   foo\n\n    notcode\n\n-   foo\n\n<!-- -->\n\n    code\n"
+  },
+  {
+    "html": "<ul><li>a</li><li>b</li><li>c</li><li>d</li><li>e</li><li>f</li><li>g</li></ul>",
+    "id": "spec-310-Lists",
+    "kind": "doc",
+    "text": "- a\n - b\n  - c\n   - d\n  - e\n - f\n- g\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol>",
+    "id": "spec-311-Lists",
+    "kind": "doc",
+    "text": "1. a\n\n  2. b\n\n   3. c\n"
+  },
+  {
+    "html": "<ul><li>a</li><li>b</li><li>c</li><li>d\n- e</li></ul>",
+    "id": "spec-312-Lists",
+    "kind": "doc",
+    "text": "- a\n - b\n  - c\n   - d\n    - e\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><p>a</p></li><li><p>b</p></li></ol><pre><code>3. c\n</code></pre>",
+    "id": "spec-313-Lists",
+    "kind": "doc",
+    "text": "1. a\n\n  2. b\n\n    3. c\n"
+  },
+  {
+    "html": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul>",
+    "id": "spec-314-Lists",
+    "kind": "doc",
+    "text": "- a\n- b\n\n- c\n"
+  },
+  {
+    "html": "<ul><li><p>a</p></li><li></li><li><p>c</p></li></ul>",
+    "id": "spec-315-Lists",
+    "kind": "doc",
+    "text": "* a\n*\n\n* c\n"
+  },
+  {
+    "html": "<ul><li><p>a</p></li><li><p>b</p><p>c</p></li><li><p>d</p></li></ul>",
+    "id": "spec-316-Lists",
+    "kind": "doc",
+    "text": "- a\n- b\n\n  c\n- d\n"
+  },
+  {
+    "html": "<ul><li><p>a</p></li><li><p>b</p></li><li><p>d</p></li></ul>",
+    "id": "spec-317-Lists",
+    "kind": "doc",
+    "text": "- a\n- b\n\n  [ref]: /url\n- d\n"
+  },
+  {
+    "html": "<ul><li>a</li><li><pre><code>b\n\n\n</code></pre></li><li>c</li></ul>",
+    "id": "spec-318-Lists",
+    "kind": "doc",
+    "text": "- a\n- ```\n  b\n\n\n  ```\n- c\n"
+  },
+  {
+    "html": "<ul><li>a<ul><li><p>b</p><p>c</p></li></ul></li><li>d</li></ul>",
+    "id": "spec-319-Lists",
+    "kind": "doc",
+    "text": "- a\n  - b\n\n    c\n- d\n"
+  },
+  {
+    "html": "<ul><li>a<blockquote><p>b</p></blockquote></li><li>c</li></ul>",
+    "id": "spec-320-Lists",
+    "kind": "doc",
+    "text": "* a\n  > b\n  >\n* c\n"
+  },
+  {
+    "html": "<ul><li>a<blockquote><p>b</p></blockquote><pre><code>c\n</code></pre></li><li>d</li></ul>",
+    "id": "spec-321-Lists",
+    "kind": "doc",
+    "text": "- a\n  > b\n  ```\n  c\n  ```\n- d\n"
+  },
+  {
+    "html": "<ul><li>a</li></ul>",
+    "id": "spec-322-Lists",
+    "kind": "doc",
+    "text": "- a\n"
+  },
+  {
+    "html": "<ul><li>a<ul><li>b</li></ul></li></ul>",
+    "id": "spec-323-Lists",
+    "kind": "doc",
+    "text": "- a\n  - b\n"
+  },
+  {
+    "html": "<ol start=\"1\"><li><pre><code>foo\n</code></pre><p>bar</p></li></ol>",
+    "id": "spec-324-Lists",
+    "kind": "doc",
+    "text": "1. ```\n   foo\n   ```\n\n   bar\n"
+  },
+  {
+    "html": "<ul><li><p>foo</p><ul><li>bar</li></ul><p>baz</p></li></ul>",
+    "id": "spec-325-Lists",
+    "kind": "doc",
+    "text": "* foo\n  * bar\n\n  baz\n"
+  },
+  {
+    "html": "<ul><li><p>a</p><ul><li>b</li><li>c</li></ul></li><li><p>d</p><ul><li>e</li><li>f</li></ul></li></ul>",
+    "id": "spec-326-Lists",
+    "kind": "doc",
+    "text": "- a\n  - b\n  - c\n\n- d\n  - e\n  - f\n"
+  },
+  {
+    "html": "<p><code>hi</code>lo`</p>",
+    "id": "spec-327-Inlines",
+    "kind": "doc",
+    "text": "`hi`lo`\n"
+  },
+  {
+    "html": "<p><code>foo</code></p>",
+    "id": "spec-328-Code_spans",
+    "kind": "doc",
+    "text": "`foo`\n"
+  },
+  {
+    "html": "<p><code>foo ` bar</code></p>",
+    "id": "spec-329-Code_spans",
+    "kind": "doc",
+    "text": "`` foo ` bar ``\n"
+  },
+  {
+    "html": "<p><code>``</code></p>",
+    "id": "spec-330-Code_spans",
+    "kind": "doc",
+    "text": "` `` `\n"
+  },
+  {
+    "html": "<p><code> `` </code></p>",
+    "id": "spec-331-Code_spans",
+    "kind": "doc",
+    "text": "`  ``  `\n"
+  },
+  {
+    "html": "<p><code> a</code></p>",
+    "id": "spec-332-Code_spans",
+    "kind": "doc",
+    "text": "` a`\n"
+  },
+  {
+    "html": "<p><code>&nbsp;b&nbsp;</code></p>",
+    "id": "spec-333-Code_spans",
+    "kind": "doc",
+    "text": "` b `\n"
+  },
+  {
+    "html": "<p><code>&nbsp;</code>\n<code>  </code></p>",
+    "id": "spec-334-Code_spans",
+    "kind": "doc",
+    "text": "` `\n`  `\n"
+  },
+  {
+    "html": "<p><code>foo bar   baz</code></p>",
+    "id": "spec-335-Code_spans",
+    "kind": "doc",
+    "text": "``\nfoo\nbar  \nbaz\n``\n"
+  },
+  {
+    "html": "<p><code>foo </code></p>",
+    "id": "spec-336-Code_spans",
+    "kind": "doc",
+    "text": "``\nfoo \n``\n"
+  },
+  {
+    "html": "<p><code>foo   bar  baz</code></p>",
+    "id": "spec-337-Code_spans",
+    "kind": "doc",
+    "text": "`foo   bar \nbaz`\n"
+  },
+  {
+    "html": "<p><code>foo\\</code>bar`</p>",
+    "id": "spec-338-Code_spans",
+    "kind": "doc",
+    "text": "`foo\\`bar`\n"
+  },
+  {
+    "html": "<p><code>foo`bar</code></p>",
+    "id": "spec-339-Code_spans",
+    "kind": "doc",
+    "text": "``foo`bar``\n"
+  },
+  {
+    "html": "<p><code>foo `` bar</code></p>",
+    "id": "spec-340-Code_spans",
+    "kind": "doc",
+    "text": "` foo `` bar `\n"
+  },
+  {
+    "html": "<p>*foo<code>*</code></p>",
+    "id": "spec-341-Code_spans",
+    "kind": "doc",
+    "text": "*foo`*`\n"
+  },
+  {
+    "html": "<p>[not a <code>link](/foo</code>)</p>",
+    "id": "spec-342-Code_spans",
+    "kind": "doc",
+    "text": "[not a `link](/foo`)\n"
+  },
+  {
+    "html": "<p><code>&lt;a href=\"</code>“&gt;`</p>",
+    "id": "spec-343-Code_spans",
+    "kind": "doc",
+    "text": "`<a href=\"`\">`\n"
+  },
+  {
+    "html": "<p>`</p>",
+    "id": "spec-344-Code_spans",
+    "kind": "doc",
+    "text": "<a href=\"`\">`\n"
+  },
+  {
+    "html": "<p><code>&lt;https://foo.bar.</code>baz&gt;`</p>",
+    "id": "spec-345-Code_spans",
+    "kind": "doc",
+    "text": "`<https://foo.bar.`baz>`\n"
+  },
+  {
+    "html": "<p><a href=\"https://foo.bar.`baz\" rel=\"noopener noreferrer\">https://foo.bar.`baz</a>`</p>",
+    "id": "spec-346-Code_spans",
+    "kind": "doc",
+    "text": "<https://foo.bar.`baz>`\n"
+  },
+  {
+    "html": "<p>```foo``</p>",
+    "id": "spec-347-Code_spans",
+    "kind": "doc",
+    "text": "```foo``\n"
+  },
+  {
+    "html": "<p>`foo</p>",
+    "id": "spec-348-Code_spans",
+    "kind": "doc",
+    "text": "`foo\n"
+  },
+  {
+    "html": "<p>`foo<code>bar</code></p>",
+    "id": "spec-349-Code_spans",
+    "kind": "doc",
+    "text": "`foo``bar``\n"
+  },
+  {
+    "html": "<p><em>foo bar</em></p>",
+    "id": "spec-350-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo bar*\n"
+  },
+  {
+    "html": "<p>a * foo bar*</p>",
+    "id": "spec-351-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "a * foo bar*\n"
+  },
+  {
+    "html": "<p>a*“foo”*</p>",
+    "id": "spec-352-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "a*\"foo\"*\n"
+  },
+  {
+    "html": "<p>*&nbsp;a&nbsp;*</p>",
+    "id": "spec-353-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "* a *\n"
+  },
+  {
+    "html": "<p>*$*alpha.</p><p>*£*bravo.</p><p>*€*charlie.</p>",
+    "id": "spec-354-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*$*alpha.\n\n*£*bravo.\n\n*€*charlie.\n"
+  },
+  {
+    "html": "<p>foo<em>bar</em></p>",
+    "id": "spec-355-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo*bar*\n"
+  },
+  {
+    "html": "<p>5<em>6</em>78</p>",
+    "id": "spec-356-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "5*6*78\n"
+  },
+  {
+    "html": "<p><em>foo bar</em></p>",
+    "id": "spec-357-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo bar_\n"
+  },
+  {
+    "html": "<p>_ foo bar_</p>",
+    "id": "spec-358-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_ foo bar_\n"
+  },
+  {
+    "html": "<p>a_“foo”_</p>",
+    "id": "spec-359-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "a_\"foo\"_\n"
+  },
+  {
+    "html": "<p>foo_bar_</p>",
+    "id": "spec-360-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo_bar_\n"
+  },
+  {
+    "html": "<p>5_6_78</p>",
+    "id": "spec-361-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "5_6_78\n"
+  },
+  {
+    "html": "<p>пристаням_стремятся_</p>",
+    "id": "spec-362-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "пристаням_стремятся_\n"
+  },
+  {
+    "html": "<p>aa_“bb”_cc</p>",
+    "id": "spec-363-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "aa_\"bb\"_cc\n"
+  },
+  {
+    "html": "<p>foo-<em>(bar)</em></p>",
+    "id": "spec-364-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo-_(bar)_\n"
+  },
+  {
+    "html": "<p>_foo*</p>",
+    "id": "spec-365-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo*\n"
+  },
+  {
+    "html": "<p>*foo bar *</p>",
+    "id": "spec-366-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo bar *\n"
+  },
+  {
+    "html": "<p>*foo bar\n*</p>",
+    "id": "spec-367-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo bar\n*\n"
+  },
+  {
+    "html": "<p>*(*foo)</p>",
+    "id": "spec-368-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*(*foo)\n"
+  },
+  {
+    "html": "<p><em>(<em>foo</em>)</em></p>",
+    "id": "spec-369-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*(*foo*)*\n"
+  },
+  {
+    "html": "<p><em>foo</em>bar</p>",
+    "id": "spec-370-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo*bar\n"
+  },
+  {
+    "html": "<p>_foo bar _</p>",
+    "id": "spec-371-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo bar _\n"
+  },
+  {
+    "html": "<p>_(_foo)</p>",
+    "id": "spec-372-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_(_foo)\n"
+  },
+  {
+    "html": "<p><em>(<em>foo</em>)</em></p>",
+    "id": "spec-373-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_(_foo_)_\n"
+  },
+  {
+    "html": "<p>_foo_bar</p>",
+    "id": "spec-374-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo_bar\n"
+  },
+  {
+    "html": "<p>_пристаням_стремятся</p>",
+    "id": "spec-375-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_пристаням_стремятся\n"
+  },
+  {
+    "html": "<p><em>foo_bar_baz</em></p>",
+    "id": "spec-376-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo_bar_baz_\n"
+  },
+  {
+    "html": "<p><em>(bar)</em>.</p>",
+    "id": "spec-377-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_(bar)_.\n"
+  },
+  {
+    "html": "<p><strong>foo bar</strong></p>",
+    "id": "spec-378-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo bar**\n"
+  },
+  {
+    "html": "<p>** foo bar**</p>",
+    "id": "spec-379-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "** foo bar**\n"
+  },
+  {
+    "html": "<p>a**“foo”**</p>",
+    "id": "spec-380-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "a**\"foo\"**\n"
+  },
+  {
+    "html": "<p>foo<strong>bar</strong></p>",
+    "id": "spec-381-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo**bar**\n"
+  },
+  {
+    "html": "<p><strong>foo bar</strong></p>",
+    "id": "spec-382-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo bar__\n"
+  },
+  {
+    "html": "<p>__ foo bar__</p>",
+    "id": "spec-383-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__ foo bar__\n"
+  },
+  {
+    "html": "<p>__\nfoo bar__</p>",
+    "id": "spec-384-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__\nfoo bar__\n"
+  },
+  {
+    "html": "<p>a__“foo”__</p>",
+    "id": "spec-385-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "a__\"foo\"__\n"
+  },
+  {
+    "html": "<p>foo__bar__</p>",
+    "id": "spec-386-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo__bar__\n"
+  },
+  {
+    "html": "<p>5__6__78</p>",
+    "id": "spec-387-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "5__6__78\n"
+  },
+  {
+    "html": "<p>пристаням__стремятся__</p>",
+    "id": "spec-388-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "пристаням__стремятся__\n"
+  },
+  {
+    "html": "<p><strong>foo, <strong>bar</strong>, baz</strong></p>",
+    "id": "spec-389-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo, __bar__, baz__\n"
+  },
+  {
+    "html": "<p>foo-<strong>(bar)</strong></p>",
+    "id": "spec-390-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo-__(bar)__\n"
+  },
+  {
+    "html": "<p>**foo bar **</p>",
+    "id": "spec-391-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo bar **\n"
+  },
+  {
+    "html": "<p>**(**foo)</p>",
+    "id": "spec-392-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**(**foo)\n"
+  },
+  {
+    "html": "<p><em>(<strong>foo</strong>)</em></p>",
+    "id": "spec-393-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*(**foo**)*\n"
+  },
+  {
+    "html": "<p><strong>Gomphocarpus (<em>Gomphocarpus physocarpus</em>, syn.\n<em>Asclepias physocarpa</em>)</strong></p>",
+    "id": "spec-394-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**Gomphocarpus (*Gomphocarpus physocarpus*, syn.\n*Asclepias physocarpa*)**\n"
+  },
+  {
+    "html": "<p><strong>foo “<em>bar</em>” foo</strong></p>",
+    "id": "spec-395-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo \"*bar*\" foo**\n"
+  },
+  {
+    "html": "<p><strong>foo</strong>bar</p>",
+    "id": "spec-396-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo**bar\n"
+  },
+  {
+    "html": "<p>__foo bar __</p>",
+    "id": "spec-397-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo bar __\n"
+  },
+  {
+    "html": "<p>__(__foo)</p>",
+    "id": "spec-398-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__(__foo)\n"
+  },
+  {
+    "html": "<p><em>(<strong>foo</strong>)</em></p>",
+    "id": "spec-399-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_(__foo__)_\n"
+  },
+  {
+    "html": "<p>__foo__bar</p>",
+    "id": "spec-400-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo__bar\n"
+  },
+  {
+    "html": "<p>__пристаням__стремятся</p>",
+    "id": "spec-401-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__пристаням__стремятся\n"
+  },
+  {
+    "html": "<p><strong>foo__bar__baz</strong></p>",
+    "id": "spec-402-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo__bar__baz__\n"
+  },
+  {
+    "html": "<p><strong>(bar)</strong>.</p>",
+    "id": "spec-403-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__(bar)__.\n"
+  },
+  {
+    "html": "<p><em>foo <a href=\"/url\" rel=\"noopener noreferrer\">bar</a></em></p>",
+    "id": "spec-404-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo [bar](/url)*\n"
+  },
+  {
+    "html": "<p><em>foo\nbar</em></p>",
+    "id": "spec-405-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo\nbar*\n"
+  },
+  {
+    "html": "<p><em>foo <strong>bar</strong> baz</em></p>",
+    "id": "spec-406-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo __bar__ baz_\n"
+  },
+  {
+    "html": "<p><em>foo <em>bar</em> baz</em></p>",
+    "id": "spec-407-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo _bar_ baz_\n"
+  },
+  {
+    "html": "<p><em><em>foo</em> bar</em></p>",
+    "id": "spec-408-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo_ bar_\n"
+  },
+  {
+    "html": "<p><em>foo <em>bar</em></em></p>",
+    "id": "spec-409-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo *bar**\n"
+  },
+  {
+    "html": "<p><em>foo <strong>bar</strong> baz</em></p>",
+    "id": "spec-410-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo **bar** baz*\n"
+  },
+  {
+    "html": "<p><em>foo<strong>bar</strong>baz</em></p>",
+    "id": "spec-411-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo**bar**baz*\n"
+  },
+  {
+    "html": "<p><em>foo**bar</em></p>",
+    "id": "spec-412-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo**bar*\n"
+  },
+  {
+    "html": "<p><em><strong>foo</strong> bar</em></p>",
+    "id": "spec-413-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "***foo** bar*\n"
+  },
+  {
+    "html": "<p><em>foo <strong>bar</strong></em></p>",
+    "id": "spec-414-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo **bar***\n"
+  },
+  {
+    "html": "<p><em>foo<strong>bar</strong></em></p>",
+    "id": "spec-415-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo**bar***\n"
+  },
+  {
+    "html": "<p>foo<em><strong>bar</strong></em>baz</p>",
+    "id": "spec-416-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo***bar***baz\n"
+  },
+  {
+    "html": "<p>foo<strong><strong><strong>bar</strong></strong></strong>***baz</p>",
+    "id": "spec-417-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo******bar*********baz\n"
+  },
+  {
+    "html": "<p><em>foo <strong>bar <em>baz</em> bim</strong> bop</em></p>",
+    "id": "spec-418-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo **bar *baz* bim** bop*\n"
+  },
+  {
+    "html": "<p><em>foo <a href=\"/url\" rel=\"noopener noreferrer\"><em>bar</em></a></em></p>",
+    "id": "spec-419-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo [*bar*](/url)*\n"
+  },
+  {
+    "html": "<p>** is not an empty emphasis</p>",
+    "id": "spec-420-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "** is not an empty emphasis\n"
+  },
+  {
+    "html": "<p>**** is not an empty strong emphasis</p>",
+    "id": "spec-421-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**** is not an empty strong emphasis\n"
+  },
+  {
+    "html": "<p><strong>foo <a href=\"/url\" rel=\"noopener noreferrer\">bar</a></strong></p>",
+    "id": "spec-422-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo [bar](/url)**\n"
+  },
+  {
+    "html": "<p><strong>foo\nbar</strong></p>",
+    "id": "spec-423-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo\nbar**\n"
+  },
+  {
+    "html": "<p><strong>foo <em>bar</em> baz</strong></p>",
+    "id": "spec-424-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo _bar_ baz__\n"
+  },
+  {
+    "html": "<p><strong>foo <strong>bar</strong> baz</strong></p>",
+    "id": "spec-425-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo __bar__ baz__\n"
+  },
+  {
+    "html": "<p><strong><strong>foo</strong> bar</strong></p>",
+    "id": "spec-426-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "____foo__ bar__\n"
+  },
+  {
+    "html": "<p><strong>foo <strong>bar</strong></strong></p>",
+    "id": "spec-427-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo **bar****\n"
+  },
+  {
+    "html": "<p><strong>foo <em>bar</em> baz</strong></p>",
+    "id": "spec-428-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo *bar* baz**\n"
+  },
+  {
+    "html": "<p><strong>foo<em>bar</em>baz</strong></p>",
+    "id": "spec-429-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo*bar*baz**\n"
+  },
+  {
+    "html": "<p><strong><em>foo</em> bar</strong></p>",
+    "id": "spec-430-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "***foo* bar**\n"
+  },
+  {
+    "html": "<p><strong>foo <em>bar</em></strong></p>",
+    "id": "spec-431-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo *bar***\n"
+  },
+  {
+    "html": "<p><strong>foo <em>bar <strong>baz</strong>\nbim</em> bop</strong></p>",
+    "id": "spec-432-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo *bar **baz**\nbim* bop**\n"
+  },
+  {
+    "html": "<p><strong>foo <a href=\"/url\" rel=\"noopener noreferrer\"><em>bar</em></a></strong></p>",
+    "id": "spec-433-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo [*bar*](/url)**\n"
+  },
+  {
+    "html": "<p>__ is not an empty emphasis</p>",
+    "id": "spec-434-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__ is not an empty emphasis\n"
+  },
+  {
+    "html": "<p>____ is not an empty strong emphasis</p>",
+    "id": "spec-435-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "____ is not an empty strong emphasis\n"
+  },
+  {
+    "html": "<p>foo ***</p>",
+    "id": "spec-436-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo ***\n"
+  },
+  {
+    "html": "<p>foo <em>*</em></p>",
+    "id": "spec-437-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo *\\**\n"
+  },
+  {
+    "html": "<p>foo <em>_</em></p>",
+    "id": "spec-438-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo *_*\n"
+  },
+  {
+    "html": "<p>foo *****</p>",
+    "id": "spec-439-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo *****\n"
+  },
+  {
+    "html": "<p>foo <strong>*</strong></p>",
+    "id": "spec-440-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo **\\***\n"
+  },
+  {
+    "html": "<p>foo <strong>_</strong></p>",
+    "id": "spec-441-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo **_**\n"
+  },
+  {
+    "html": "<p>*<em>foo</em></p>",
+    "id": "spec-442-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo*\n"
+  },
+  {
+    "html": "<p><em>foo</em>*</p>",
+    "id": "spec-443-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo**\n"
+  },
+  {
+    "html": "<p>*<strong>foo</strong></p>",
+    "id": "spec-444-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "***foo**\n"
+  },
+  {
+    "html": "<p>***<em>foo</em></p>",
+    "id": "spec-445-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "****foo*\n"
+  },
+  {
+    "html": "<p><strong>foo</strong>*</p>",
+    "id": "spec-446-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo***\n"
+  },
+  {
+    "html": "<p><em>foo</em>***</p>",
+    "id": "spec-447-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo****\n"
+  },
+  {
+    "html": "<p>foo ___</p>",
+    "id": "spec-448-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo ___\n"
+  },
+  {
+    "html": "<p>foo <em>_</em></p>",
+    "id": "spec-449-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo _\\__\n"
+  },
+  {
+    "html": "<p>foo <em>*</em></p>",
+    "id": "spec-450-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo _*_\n"
+  },
+  {
+    "html": "<p>foo _____</p>",
+    "id": "spec-451-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo _____\n"
+  },
+  {
+    "html": "<p>foo <strong>_</strong></p>",
+    "id": "spec-452-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo __\\___\n"
+  },
+  {
+    "html": "<p>foo <strong>*</strong></p>",
+    "id": "spec-453-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "foo __*__\n"
+  },
+  {
+    "html": "<p>_<em>foo</em></p>",
+    "id": "spec-454-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo_\n"
+  },
+  {
+    "html": "<p><em>foo</em>_</p>",
+    "id": "spec-455-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo__\n"
+  },
+  {
+    "html": "<p>_<strong>foo</strong></p>",
+    "id": "spec-456-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "___foo__\n"
+  },
+  {
+    "html": "<p>___<em>foo</em></p>",
+    "id": "spec-457-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "____foo_\n"
+  },
+  {
+    "html": "<p><strong>foo</strong>_</p>",
+    "id": "spec-458-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo___\n"
+  },
+  {
+    "html": "<p><em>foo</em>___</p>",
+    "id": "spec-459-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo____\n"
+  },
+  {
+    "html": "<p><strong>foo</strong></p>",
+    "id": "spec-460-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo**\n"
+  },
+  {
+    "html": "<p><em><em>foo</em></em></p>",
+    "id": "spec-461-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*_foo_*\n"
+  },
+  {
+    "html": "<p><strong>foo</strong></p>",
+    "id": "spec-462-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__foo__\n"
+  },
+  {
+    "html": "<p><em><em>foo</em></em></p>",
+    "id": "spec-463-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_*foo*_\n"
+  },
+  {
+    "html": "<p><strong><strong>foo</strong></strong></p>",
+    "id": "spec-464-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "****foo****\n"
+  },
+  {
+    "html": "<p><strong><strong>foo</strong></strong></p>",
+    "id": "spec-465-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "____foo____\n"
+  },
+  {
+    "html": "<p><strong><strong><strong>foo</strong></strong></strong></p>",
+    "id": "spec-466-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "******foo******\n"
+  },
+  {
+    "html": "<p><em><strong>foo</strong></em></p>",
+    "id": "spec-467-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "***foo***\n"
+  },
+  {
+    "html": "<p><em><strong><strong>foo</strong></strong></em></p>",
+    "id": "spec-468-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_____foo_____\n"
+  },
+  {
+    "html": "<p><em>foo _bar</em> baz_</p>",
+    "id": "spec-469-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo _bar* baz_\n"
+  },
+  {
+    "html": "<p><em>foo <strong>bar *baz bim</strong> bam</em></p>",
+    "id": "spec-470-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo __bar *baz bim__ bam*\n"
+  },
+  {
+    "html": "<p>**foo <strong>bar baz</strong></p>",
+    "id": "spec-471-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**foo **bar baz**\n"
+  },
+  {
+    "html": "<p>*foo <em>bar baz</em></p>",
+    "id": "spec-472-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*foo *bar baz*\n"
+  },
+  {
+    "html": "<p>*<a href=\"/url\" rel=\"noopener noreferrer\">bar*</a></p>",
+    "id": "spec-473-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*[bar*](/url)\n"
+  },
+  {
+    "html": "<p>_foo <a href=\"/url\" rel=\"noopener noreferrer\">bar_</a></p>",
+    "id": "spec-474-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_foo [bar_](/url)\n"
+  },
+  {
+    "html": "<p>*</p>",
+    "id": "spec-475-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*<img src=\"foo\" title=\"*\"/>\n"
+  },
+  {
+    "html": "<p>**</p>",
+    "id": "spec-476-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**<a href=\"**\">\n"
+  },
+  {
+    "html": "<p>__</p>",
+    "id": "spec-477-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__<a href=\"__\">\n"
+  },
+  {
+    "html": "<p><em>a <code>*</code></em></p>",
+    "id": "spec-478-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "*a `*`*\n"
+  },
+  {
+    "html": "<p><em>a <code>_</code></em></p>",
+    "id": "spec-479-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "_a `_`_\n"
+  },
+  {
+    "html": "<p>**a<a href=\"https://foo.bar/?q=**\" rel=\"noopener noreferrer\">https://foo.bar/?q=**</a></p>",
+    "id": "spec-480-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "**a<https://foo.bar/?q=**>\n"
+  },
+  {
+    "html": "<p>__a<a href=\"https://foo.bar/?q=__\" rel=\"noopener noreferrer\">https://foo.bar/?q=__</a></p>",
+    "id": "spec-481-Emphasis_and_strong_emphasis",
+    "kind": "doc",
+    "text": "__a<https://foo.bar/?q=__>\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-482-Links",
+    "kind": "doc",
+    "text": "[link](/uri \"title\")\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-483-Links",
+    "kind": "doc",
+    "text": "[link](/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"./target.md\" rel=\"noopener noreferrer\"></a></p>",
+    "id": "spec-484-Links",
+    "kind": "doc",
+    "text": "[](./target.md)\n"
+  },
+  {
+    "html": "<p><a href=\"\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-485-Links",
+    "kind": "doc",
+    "text": "[link]()\n"
+  },
+  {
+    "html": "<p><a href=\"\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-486-Links",
+    "kind": "doc",
+    "text": "[link](<>)\n"
+  },
+  {
+    "html": "<p><a href=\"\" rel=\"noopener noreferrer\"></a></p>",
+    "id": "spec-487-Links",
+    "kind": "doc",
+    "text": "[]()\n"
+  },
+  {
+    "html": "<p>[link](/my uri)</p>",
+    "id": "spec-488-Links",
+    "kind": "doc",
+    "text": "[link](/my uri)\n"
+  },
+  {
+    "html": "<p><a href=\"/my uri\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-489-Links",
+    "kind": "doc",
+    "text": "[link](</my uri>)\n"
+  },
+  {
+    "html": "<p>[link](foo\nbar)</p>",
+    "id": "spec-490-Links",
+    "kind": "doc",
+    "text": "[link](foo\nbar)\n"
+  },
+  {
+    "html": "<p>[link]()</p>",
+    "id": "spec-491-Links",
+    "kind": "doc",
+    "text": "[link](<foo\nbar>)\n"
+  },
+  {
+    "html": "<p><a href=\"b)c\" rel=\"noopener noreferrer\">a</a></p>",
+    "id": "spec-492-Links",
+    "kind": "doc",
+    "text": "[a](<b)c>)\n"
+  },
+  {
+    "html": "<p>[link](&lt;foo&gt;)</p>",
+    "id": "spec-493-Links",
+    "kind": "doc",
+    "text": "[link](<foo\\>)\n"
+  },
+  {
+    "html": "<p>[a](&lt;b)c\n[a](&lt;b)c&gt;\n[a](c)</p>",
+    "id": "spec-494-Links",
+    "kind": "doc",
+    "text": "[a](<b)c\n[a](<b)c>\n[a](<b>c)\n"
+  },
+  {
+    "html": "<p><a href=\"(foo)\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-495-Links",
+    "kind": "doc",
+    "text": "[link](\\(foo\\))\n"
+  },
+  {
+    "html": "<p><a href=\"foo(and(bar))\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-496-Links",
+    "kind": "doc",
+    "text": "[link](foo(and(bar)))\n"
+  },
+  {
+    "html": "<p>[link](foo(and(bar))</p>",
+    "id": "spec-497-Links",
+    "kind": "doc",
+    "text": "[link](foo(and(bar))\n"
+  },
+  {
+    "html": "<p><a href=\"foo(and(bar)\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-498-Links",
+    "kind": "doc",
+    "text": "[link](foo\\(and\\(bar\\))\n"
+  },
+  {
+    "html": "<p><a href=\"foo(and(bar)\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-499-Links",
+    "kind": "doc",
+    "text": "[link](<foo(and(bar)>)\n"
+  },
+  {
+    "html": "<p>link</p>",
+    "id": "spec-500-Links",
+    "kind": "doc",
+    "text": "[link](foo\\)\\:)\n"
+  },
+  {
+    "html": "<p><a href=\"#fragment\" rel=\"noopener noreferrer\">link</a></p><p><a href=\"https://example.com#fragment\" rel=\"noopener noreferrer\">link</a></p><p><a href=\"https://example.com?foo=3#frag\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-501-Links",
+    "kind": "doc",
+    "text": "[link](#fragment)\n\n[link](https://example.com#fragment)\n\n[link](https://example.com?foo=3#frag)\n"
+  },
+  {
+    "html": "<p><a href=\"foo\\bar\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-502-Links",
+    "kind": "doc",
+    "text": "[link](foo\\bar)\n"
+  },
+  {
+    "html": "<p><a href=\"foo%20bä\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-503-Links",
+    "kind": "doc",
+    "text": "[link](foo%20b&auml;)\n"
+  },
+  {
+    "html": "<p><a href=\"&quot;title&quot;\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-504-Links",
+    "kind": "doc",
+    "text": "[link](\"title\")\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">link</a>\n<a href=\"/url\" rel=\"noopener noreferrer\">link</a>\n<a href=\"/url\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-505-Links",
+    "kind": "doc",
+    "text": "[link](/url \"title\")\n[link](/url 'title')\n[link](/url (title))\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-506-Links",
+    "kind": "doc",
+    "text": "[link](/url \"title \\\"&quot;\")\n"
+  },
+  {
+    "html": "<p><a href=\"/url&nbsp;&quot;title&quot;\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-507-Links",
+    "kind": "doc",
+    "text": "[link](/url \"title\")\n"
+  },
+  {
+    "html": "<p>[link](/url “title “and” title“)</p>",
+    "id": "spec-508-Links",
+    "kind": "doc",
+    "text": "[link](/url \"title \"and\" title\")\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-509-Links",
+    "kind": "doc",
+    "text": "[link](/url 'title \"and\" title')\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link</a></p>",
+    "id": "spec-510-Links",
+    "kind": "doc",
+    "text": "[link](   /uri\n  \"title\"  )\n"
+  },
+  {
+    "html": "<p>[link] (/uri)</p>",
+    "id": "spec-511-Links",
+    "kind": "doc",
+    "text": "[link] (/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link [foo [bar]]</a></p>",
+    "id": "spec-512-Links",
+    "kind": "doc",
+    "text": "[link [foo [bar]]](/uri)\n"
+  },
+  {
+    "html": "<p>[link] bar](/uri)</p>",
+    "id": "spec-513-Links",
+    "kind": "doc",
+    "text": "[link] bar](/uri)\n"
+  },
+  {
+    "html": "<p>[link <a href=\"/uri\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-514-Links",
+    "kind": "doc",
+    "text": "[link [bar](/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link [bar</a></p>",
+    "id": "spec-515-Links",
+    "kind": "doc",
+    "text": "[link \\[bar](/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link <em>foo <strong>bar</strong> <code>#</code></em></a></p>",
+    "id": "spec-516-Links",
+    "kind": "doc",
+    "text": "[link *foo **bar** `#`*](/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\"><img src=\"moon.jpg\" alt=\"\">moon</a></p>",
+    "id": "spec-517-Links",
+    "kind": "doc",
+    "text": "[![moon](moon.jpg)](/uri)\n"
+  },
+  {
+    "html": "<p>[foo <a href=\"/uri\" rel=\"noopener noreferrer\">bar</a>](/uri)</p>",
+    "id": "spec-518-Links",
+    "kind": "doc",
+    "text": "[foo [bar](/uri)](/uri)\n"
+  },
+  {
+    "html": "<p>[foo <em>[bar <a href=\"/uri\" rel=\"noopener noreferrer\">baz</a>](/uri)</em>](/uri)</p>",
+    "id": "spec-519-Links",
+    "kind": "doc",
+    "text": "[foo *[bar [baz](/uri)](/uri)*](/uri)\n"
+  },
+  {
+    "html": "<p><img src=\"uri2\" alt=\"\"><a href=\"uri1\" rel=\"noopener noreferrer\">foo</a>](uri3)\n](obsidian://open?vault=personal&amp;file=%5Bfoo%5D%28uri1%29%5D%28uri2%29%5D%28uri3%29%0A)</p>",
+    "id": "spec-520-Links",
+    "kind": "doc",
+    "text": "![[[foo](uri1)](uri2)](uri3)\n"
+  },
+  {
+    "html": "<p>*<a href=\"/uri\" rel=\"noopener noreferrer\">foo*</a></p>",
+    "id": "spec-521-Links",
+    "kind": "doc",
+    "text": "*[foo*](/uri)\n"
+  },
+  {
+    "html": "<p><a href=\"baz*\" rel=\"noopener noreferrer\">foo *bar</a></p>",
+    "id": "spec-522-Links",
+    "kind": "doc",
+    "text": "[foo *bar](baz*)\n"
+  },
+  {
+    "html": "<p><em>foo [bar</em> baz]</p>",
+    "id": "spec-523-Links",
+    "kind": "doc",
+    "text": "*foo [bar* baz]\n"
+  },
+  {
+    "html": "<p>[foo </p>",
+    "id": "spec-524-Links",
+    "kind": "doc",
+    "text": "[foo <bar attr=\"](baz)\">\n"
+  },
+  {
+    "html": "<p>[foo<code>](/uri)</code></p>",
+    "id": "spec-525-Links",
+    "kind": "doc",
+    "text": "[foo`](/uri)`\n"
+  },
+  {
+    "html": "<p>[foo<a href=\"https://example.com/?search=](uri)\" rel=\"noopener noreferrer\">https://example.com/?search=](uri)</a></p>",
+    "id": "spec-526-Links",
+    "kind": "doc",
+    "text": "[foo<https://example.com/?search=](uri)>\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-527-Links",
+    "kind": "doc",
+    "text": "[foo][bar]\n\n[bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link [foo [bar]]</a></p>",
+    "id": "spec-528-Links",
+    "kind": "doc",
+    "text": "[link [foo [bar]]][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link [bar</a></p>",
+    "id": "spec-529-Links",
+    "kind": "doc",
+    "text": "[link \\[bar][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">link <em>foo <strong>bar</strong> <code>#</code></em></a></p>",
+    "id": "spec-530-Links",
+    "kind": "doc",
+    "text": "[link *foo **bar** `#`*][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\"><img src=\"moon.jpg\" alt=\"\">moon</a></p>",
+    "id": "spec-531-Links",
+    "kind": "doc",
+    "text": "[![moon](moon.jpg)][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>[foo <a href=\"/uri\" rel=\"noopener noreferrer\">bar</a>]<a href=\"/uri\" rel=\"noopener noreferrer\">ref</a></p>",
+    "id": "spec-532-Links",
+    "kind": "doc",
+    "text": "[foo [bar](/uri)][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>[foo <em>bar <a href=\"/uri\" rel=\"noopener noreferrer\">baz</a></em>]<a href=\"/uri\" rel=\"noopener noreferrer\">ref</a></p>",
+    "id": "spec-533-Links",
+    "kind": "doc",
+    "text": "[foo *bar [baz][ref]*][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>*<a href=\"/uri\" rel=\"noopener noreferrer\">foo*</a></p>",
+    "id": "spec-534-Links",
+    "kind": "doc",
+    "text": "*[foo*][ref]\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">foo *bar</a>*</p>",
+    "id": "spec-535-Links",
+    "kind": "doc",
+    "text": "[foo *bar][ref]*\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>[foo </p>",
+    "id": "spec-536-Links",
+    "kind": "doc",
+    "text": "[foo <bar attr=\"][ref]\">\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>[foo<code>][ref]</code></p>",
+    "id": "spec-537-Links",
+    "kind": "doc",
+    "text": "[foo`][ref]`\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p>[foo<a href=\"https://example.com/?search=][ref]\" rel=\"noopener noreferrer\">https://example.com/?search=][ref]</a></p>",
+    "id": "spec-538-Links",
+    "kind": "doc",
+    "text": "[foo<https://example.com/?search=][ref]>\n\n[ref]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-539-Links",
+    "kind": "doc",
+    "text": "[foo][BaR]\n\n[bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">ẞ</a></p>",
+    "id": "spec-540-Links",
+    "kind": "doc",
+    "text": "[ẞ]\n\n[SS]: /url\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">Baz</a></p>",
+    "id": "spec-541-Links",
+    "kind": "doc",
+    "text": "[Foo\n  bar]: /url\n\n[Baz][Foo bar]\n"
+  },
+  {
+    "html": "<p>[foo] <a href=\"/url\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-542-Links",
+    "kind": "doc",
+    "text": "[foo] [bar]\n\n[bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p>[foo]\n<a href=\"/url\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-543-Links",
+    "kind": "doc",
+    "text": "[foo]\n[bar]\n\n[bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url1\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-544-Links",
+    "kind": "doc",
+    "text": "[foo]: /url1\n\n[foo]: /url2\n\n[bar][foo]\n"
+  },
+  {
+    "html": "<p>[bar][foo!]</p>",
+    "id": "spec-545-Links",
+    "kind": "doc",
+    "text": "[bar][foo\\!]\n\n[foo!]: /url\n"
+  },
+  {
+    "html": "<p>[foo][ref[]</p><p>[ref[]: /uri</p>",
+    "id": "spec-546-Links",
+    "kind": "doc",
+    "text": "[foo][ref[]\n\n[ref[]: /uri\n"
+  },
+  {
+    "html": "<p>[foo][ref[bar]]</p><p>[ref[bar]]: /uri</p>",
+    "id": "spec-547-Links",
+    "kind": "doc",
+    "text": "[foo][ref[bar]]\n\n[ref[bar]]: /uri\n"
+  },
+  {
+    "html": "<p>[<a href=\"obsidian://open?vault=personal&amp;file=%5Bfoo\" rel=\"noopener noreferrer\">foo</a>]</p><p>[<a href=\"obsidian://open?vault=personal&amp;file=%5Bfoo\" rel=\"noopener noreferrer\">foo</a>]: /url</p>",
+    "id": "spec-548-Links",
+    "kind": "doc",
+    "text": "[[[foo]]]\n\n[[[foo]]]: /url\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-549-Links",
+    "kind": "doc",
+    "text": "[foo][ref\\[]\n\n[ref\\[]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/uri\" rel=\"noopener noreferrer\">bar\\</a></p>",
+    "id": "spec-550-Links",
+    "kind": "doc",
+    "text": "[bar\\\\]: /uri\n\n[bar\\\\]\n"
+  },
+  {
+    "html": "<p>[]</p><p>[]: /uri</p>",
+    "id": "spec-551-Links",
+    "kind": "doc",
+    "text": "[]\n\n[]: /uri\n"
+  },
+  {
+    "html": "<p>[\n]</p><p>[\n]: /uri</p>",
+    "id": "spec-552-Links",
+    "kind": "doc",
+    "text": "[\n ]\n\n[\n ]: /uri\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-553-Links",
+    "kind": "doc",
+    "text": "[foo][]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\"><em>foo</em> bar</a></p>",
+    "id": "spec-554-Links",
+    "kind": "doc",
+    "text": "[*foo* bar][]\n\n[*foo* bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">Foo</a></p>",
+    "id": "spec-555-Links",
+    "kind": "doc",
+    "text": "[Foo][]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a>\n[]</p>",
+    "id": "spec-556-Links",
+    "kind": "doc",
+    "text": "[foo] \n[]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-557-Links",
+    "kind": "doc",
+    "text": "[foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\"><em>foo</em> bar</a></p>",
+    "id": "spec-558-Links",
+    "kind": "doc",
+    "text": "[*foo* bar]\n\n[*foo* bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"obsidian://open?vault=personal&amp;file=%2Afoo%2A%20bar\" rel=\"noopener noreferrer\"><em>foo</em> bar</a></p>",
+    "id": "spec-559-Links",
+    "kind": "doc",
+    "text": "[[*foo* bar]]\n\n[*foo* bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p>[bar <a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p><p>](obsidian://open?vault=personal&amp;file=bar%20%5Bfoo%5D%0A%0A%5Bfoo%5D%3A%20%2Furl%0A)</p>",
+    "id": "spec-560-Links",
+    "kind": "doc",
+    "text": "[[bar [foo]\n\n[foo]: /url\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">Foo</a></p>",
+    "id": "spec-561-Links",
+    "kind": "doc",
+    "text": "[Foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"/url\" rel=\"noopener noreferrer\">foo</a> bar</p>",
+    "id": "spec-562-Links",
+    "kind": "doc",
+    "text": "[foo] bar\n\n[foo]: /url\n"
+  },
+  {
+    "html": "<p>[foo]</p>",
+    "id": "spec-563-Links",
+    "kind": "doc",
+    "text": "\\[foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p>*<a href=\"/url\" rel=\"noopener noreferrer\">foo*</a></p>",
+    "id": "spec-564-Links",
+    "kind": "doc",
+    "text": "[foo*]: /url\n\n*[foo*]\n"
+  },
+  {
+    "html": "<p><a href=\"/url2\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-565-Links",
+    "kind": "doc",
+    "text": "[foo][bar]\n\n[foo]: /url1\n[bar]: /url2\n"
+  },
+  {
+    "html": "<p><a href=\"/url1\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-566-Links",
+    "kind": "doc",
+    "text": "[foo][]\n\n[foo]: /url1\n"
+  },
+  {
+    "html": "<p><a href=\"\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-567-Links",
+    "kind": "doc",
+    "text": "[foo]()\n\n[foo]: /url1\n"
+  },
+  {
+    "html": "<p><a href=\"/url1\" rel=\"noopener noreferrer\">foo</a>(not a link)</p>",
+    "id": "spec-568-Links",
+    "kind": "doc",
+    "text": "[foo](not a link)\n\n[foo]: /url1\n"
+  },
+  {
+    "html": "<p>[foo]<a href=\"/url\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-569-Links",
+    "kind": "doc",
+    "text": "[foo][bar][baz]\n\n[baz]: /url\n"
+  },
+  {
+    "html": "<p><a href=\"/url2\" rel=\"noopener noreferrer\">foo</a><a href=\"/url1\" rel=\"noopener noreferrer\">baz</a></p>",
+    "id": "spec-570-Links",
+    "kind": "doc",
+    "text": "[foo][bar][baz]\n\n[baz]: /url1\n[bar]: /url2\n"
+  },
+  {
+    "html": "<p>[foo]<a href=\"/url1\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-571-Links",
+    "kind": "doc",
+    "text": "[foo][bar][baz]\n\n[baz]: /url1\n[foo]: /url2\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">foo</p>",
+    "id": "spec-572-Images",
+    "kind": "doc",
+    "text": "![foo](/url \"title\")\n"
+  },
+  {
+    "html": "<p><img src=\"train.jpg\" alt=\"train &amp; tracks\">foo <em>bar</em></p>",
+    "id": "spec-573-Images",
+    "kind": "doc",
+    "text": "![foo *bar*]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url2\" alt=\"\">foo <img src=\"/url\" alt=\"\">bar</p>",
+    "id": "spec-574-Images",
+    "kind": "doc",
+    "text": "![foo ![bar](/url)](/url2)\n"
+  },
+  {
+    "html": "<p><img src=\"/url2\" alt=\"\">foo <a href=\"/url\" rel=\"noopener noreferrer\">bar</a></p>",
+    "id": "spec-575-Images",
+    "kind": "doc",
+    "text": "![foo [bar](/url)](/url2)\n"
+  },
+  {
+    "html": "<p><img src=\"train.jpg\" alt=\"train &amp; tracks\">foo <em>bar</em></p>",
+    "id": "spec-576-Images",
+    "kind": "doc",
+    "text": "![foo *bar*][]\n\n[foo *bar*]: train.jpg \"train & tracks\"\n"
+  },
+  {
+    "html": "<p><img src=\"train.jpg\" alt=\"train &amp; tracks\">foo <em>bar</em></p>",
+    "id": "spec-577-Images",
+    "kind": "doc",
+    "text": "![foo *bar*][foobar]\n\n[FOOBAR]: train.jpg \"train & tracks\"\n"
+  },
+  {
+    "html": "<p><img src=\"train.jpg\" alt=\"\">foo</p>",
+    "id": "spec-578-Images",
+    "kind": "doc",
+    "text": "![foo](train.jpg)\n"
+  },
+  {
+    "html": "<p>My <img src=\"/path/to/train.jpg\" alt=\"title\">foo bar</p>",
+    "id": "spec-579-Images",
+    "kind": "doc",
+    "text": "My ![foo bar](/path/to/train.jpg  \"title\"   )\n"
+  },
+  {
+    "html": "<p><img src=\"url\" alt=\"\">foo</p>",
+    "id": "spec-580-Images",
+    "kind": "doc",
+    "text": "![foo](<url>)\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"\"></p>",
+    "id": "spec-581-Images",
+    "kind": "doc",
+    "text": "![](/url)\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"\">foo</p>",
+    "id": "spec-582-Images",
+    "kind": "doc",
+    "text": "![foo][bar]\n\n[bar]: /url\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"\">foo</p>",
+    "id": "spec-583-Images",
+    "kind": "doc",
+    "text": "![foo][bar]\n\n[BAR]: /url\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">foo</p>",
+    "id": "spec-584-Images",
+    "kind": "doc",
+    "text": "![foo][]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\"><em>foo</em> bar</p>",
+    "id": "spec-585-Images",
+    "kind": "doc",
+    "text": "![*foo* bar][]\n\n[*foo* bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">Foo</p>",
+    "id": "spec-586-Images",
+    "kind": "doc",
+    "text": "![Foo][]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">foo\n[]</p>",
+    "id": "spec-587-Images",
+    "kind": "doc",
+    "text": "![foo] \n[]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">foo</p>",
+    "id": "spec-588-Images",
+    "kind": "doc",
+    "text": "![foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\"><em>foo</em> bar</p>",
+    "id": "spec-589-Images",
+    "kind": "doc",
+    "text": "![*foo* bar]\n\n[*foo* bar]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"obsidian://open?vault=personal&amp;file=foo\" alt=\"\">foo</p><p><a href=\"obsidian://open?vault=personal&amp;file=foo\" rel=\"noopener noreferrer\">foo</a>: /url “title”</p>",
+    "id": "spec-590-Images",
+    "kind": "doc",
+    "text": "![[foo]]\n\n[[foo]]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><img src=\"/url\" alt=\"title\">Foo</p>",
+    "id": "spec-591-Images",
+    "kind": "doc",
+    "text": "![Foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p>![foo]</p>",
+    "id": "spec-592-Images",
+    "kind": "doc",
+    "text": "!\\[foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p>!<a href=\"/url\" rel=\"noopener noreferrer\">foo</a></p>",
+    "id": "spec-593-Images",
+    "kind": "doc",
+    "text": "\\![foo]\n\n[foo]: /url \"title\"\n"
+  },
+  {
+    "html": "<p><a href=\"http://foo.bar.baz\" rel=\"noopener noreferrer\">http://foo.bar.baz</a></p>",
+    "id": "spec-594-Autolinks",
+    "kind": "doc",
+    "text": "<http://foo.bar.baz>\n"
+  },
+  {
+    "html": "<p><a href=\"https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean\" rel=\"noopener noreferrer\">https://foo.bar.baz/test?q=hello&amp;id=22&amp;boolean</a></p>",
+    "id": "spec-595-Autolinks",
+    "kind": "doc",
+    "text": "<https://foo.bar.baz/test?q=hello&id=22&boolean>\n"
+  },
+  {
+    "html": "<p>irc://foo.bar:2233/baz</p>",
+    "id": "spec-596-Autolinks",
+    "kind": "doc",
+    "text": "<irc://foo.bar:2233/baz>\n"
+  },
+  {
+    "html": "<p><a href=\"MAILTO:FOO@BAR.BAZ\" rel=\"noopener noreferrer\">MAILTO:FOO@BAR.BAZ</a></p>",
+    "id": "spec-597-Autolinks",
+    "kind": "doc",
+    "text": "<MAILTO:FOO@BAR.BAZ>\n"
+  },
+  {
+    "html": "<p>a+b+c:d</p>",
+    "id": "spec-598-Autolinks",
+    "kind": "doc",
+    "text": "<a+b+c:d>\n"
+  },
+  {
+    "html": "<p><a rel=\"noopener noreferrer\">made-up-scheme://foo,bar</a></p>",
+    "id": "spec-599-Autolinks",
+    "kind": "doc",
+    "text": "<made-up-scheme://foo,bar>\n"
+  },
+  {
+    "html": "<p><a href=\"https://../\" rel=\"noopener noreferrer\">https://../</a></p>",
+    "id": "spec-600-Autolinks",
+    "kind": "doc",
+    "text": "<https://../>\n"
+  },
+  {
+    "html": "<p><a rel=\"noopener noreferrer\">localhost:5001/foo</a></p>",
+    "id": "spec-601-Autolinks",
+    "kind": "doc",
+    "text": "<localhost:5001/foo>\n"
+  },
+  {
+    "html": "<p>&lt;https://foo.bar/baz bim&gt;</p>",
+    "id": "spec-602-Autolinks",
+    "kind": "doc",
+    "text": "<https://foo.bar/baz bim>\n"
+  },
+  {
+    "html": "<p><a href=\"https://example.com/\\[\\\" rel=\"noopener noreferrer\">https://example.com/\\[\\</a></p>",
+    "id": "spec-603-Autolinks",
+    "kind": "doc",
+    "text": "<https://example.com/\\[\\>\n"
+  },
+  {
+    "html": "<p><a href=\"foo@bar.example.com\" rel=\"noopener noreferrer\">foo@bar.example.com</a></p>",
+    "id": "spec-604-Autolinks",
+    "kind": "doc",
+    "text": "<foo@bar.example.com>\n"
+  },
+  {
+    "html": "<p><a href=\"foo+special@Bar.baz-bar0.com\" rel=\"noopener noreferrer\">foo+special@Bar.baz-bar0.com</a></p>",
+    "id": "spec-605-Autolinks",
+    "kind": "doc",
+    "text": "<foo+special@Bar.baz-bar0.com>\n"
+  },
+  {
+    "html": "<p>&lt;foo+@bar.example.com&gt;</p>",
+    "id": "spec-606-Autolinks",
+    "kind": "doc",
+    "text": "<foo\\+@bar.example.com>\n"
+  },
+  {
+    "html": "<p>&lt;&gt;</p>",
+    "id": "spec-607-Autolinks",
+    "kind": "doc",
+    "text": "<>\n"
+  },
+  {
+    "html": "<p>&lt; https://foo.bar &gt;</p>",
+    "id": "spec-608-Autolinks",
+    "kind": "doc",
+    "text": "< https://foo.bar >\n"
+  },
+  {
+    "html": "<p>&lt;m:abc&gt;</p>",
+    "id": "spec-609-Autolinks",
+    "kind": "doc",
+    "text": "<m:abc>\n"
+  },
+  {
+    "html": "<p>&lt;foo.bar.baz&gt;</p>",
+    "id": "spec-610-Autolinks",
+    "kind": "doc",
+    "text": "<foo.bar.baz>\n"
+  },
+  {
+    "html": "<p>https://example.com</p>",
+    "id": "spec-611-Autolinks",
+    "kind": "doc",
+    "text": "https://example.com\n"
+  },
+  {
+    "html": "<p>foo@bar.example.com</p>",
+    "id": "spec-612-Autolinks",
+    "kind": "doc",
+    "text": "foo@bar.example.com\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-613-Raw_HTML",
+    "kind": "doc",
+    "text": "<a><bab><c2c>\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-614-Raw_HTML",
+    "kind": "doc",
+    "text": "<a/><b2/>\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-615-Raw_HTML",
+    "kind": "doc",
+    "text": "<a  /><b2\ndata=\"foo\" >\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-616-Raw_HTML",
+    "kind": "doc",
+    "text": "<a foo=\"bar\" bam = 'baz <em>\"</em>'\n_boolean zoop:33=zoop:33 />\n"
+  },
+  {
+    "html": "<p>Foo </p>",
+    "id": "spec-617-Raw_HTML",
+    "kind": "doc",
+    "text": "Foo <responsive-image src=\"foo.jpg\" />\n"
+  },
+  {
+    "html": "<p>&lt;33&gt; &lt;__&gt;</p>",
+    "id": "spec-618-Raw_HTML",
+    "kind": "doc",
+    "text": "<33> <__>\n"
+  },
+  {
+    "html": "<p>&lt;a h*#ref=“hi”&gt;</p>",
+    "id": "spec-619-Raw_HTML",
+    "kind": "doc",
+    "text": "<a h*#ref=\"hi\">\n"
+  },
+  {
+    "html": "<p>&lt;a href=“hi’&gt; &lt;a href=hi’&gt;</p>",
+    "id": "spec-620-Raw_HTML",
+    "kind": "doc",
+    "text": "<a href=\"hi'> <a href=hi'>\n"
+  },
+  {
+    "html": "<p>&lt; a&gt;&lt;\nfoo&gt;&lt;bar/ &gt;\n&lt;foo bar=baz\nbim!bop /&gt;</p>",
+    "id": "spec-621-Raw_HTML",
+    "kind": "doc",
+    "text": "< a><\nfoo><bar/ >\n<foo bar=baz\nbim!bop />\n"
+  },
+  {
+    "html": "<p>&lt;a href=’bar’title=title&gt;</p>",
+    "id": "spec-622-Raw_HTML",
+    "kind": "doc",
+    "text": "<a href='bar'title=title>\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-623-Raw_HTML",
+    "kind": "doc",
+    "text": "</a></foo >\n"
+  },
+  {
+    "html": "<p>&lt;/a href=“foo”&gt;</p>",
+    "id": "spec-624-Raw_HTML",
+    "kind": "doc",
+    "text": "</a href=\"foo\">\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-625-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <!-- this is a --\ncomment - with hyphens -->\n"
+  },
+  {
+    "html": "<p>foo  foo –&gt;</p><p>foo  foo –&gt;</p>",
+    "id": "spec-626-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <!--> foo -->\n\nfoo <!---> foo -->\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-627-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <?php echo $a; ?>\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-628-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <!ELEMENT br EMPTY>\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-629-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <![CDATA[>&<]]>\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-630-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <a href=\"&ouml;\">\n"
+  },
+  {
+    "html": "<p>foo </p>",
+    "id": "spec-631-Raw_HTML",
+    "kind": "doc",
+    "text": "foo <a href=\"\\*\">\n"
+  },
+  {
+    "html": "<p>&lt;a href=“\"”&gt;</p>",
+    "id": "spec-632-Raw_HTML",
+    "kind": "doc",
+    "text": "<a href=\"\\\"\">\n"
+  },
+  {
+    "html": "<p>foo<br>baz</p>",
+    "id": "spec-633-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo  \nbaz\n"
+  },
+  {
+    "html": "<p>foo<br>baz</p>",
+    "id": "spec-634-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo\\\nbaz\n"
+  },
+  {
+    "html": "<p>foo<br>baz</p>",
+    "id": "spec-635-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo       \nbaz\n"
+  },
+  {
+    "html": "<p>foo<br>bar</p>",
+    "id": "spec-636-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo  \n     bar\n"
+  },
+  {
+    "html": "<p>foo<br>bar</p>",
+    "id": "spec-637-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo\\\n     bar\n"
+  },
+  {
+    "html": "<p><em>foo<br>bar</em></p>",
+    "id": "spec-638-Hard_line_breaks",
+    "kind": "doc",
+    "text": "*foo  \nbar*\n"
+  },
+  {
+    "html": "<p><em>foo<br>bar</em></p>",
+    "id": "spec-639-Hard_line_breaks",
+    "kind": "doc",
+    "text": "*foo\\\nbar*\n"
+  },
+  {
+    "html": "<p><code>code   span</code></p>",
+    "id": "spec-640-Hard_line_breaks",
+    "kind": "doc",
+    "text": "`code  \nspan`\n"
+  },
+  {
+    "html": "<p><code>code\\ span</code></p>",
+    "id": "spec-641-Hard_line_breaks",
+    "kind": "doc",
+    "text": "`code\\\nspan`\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-642-Hard_line_breaks",
+    "kind": "doc",
+    "text": "<a href=\"foo  \nbar\">\n"
+  },
+  {
+    "html": "<p></p>",
+    "id": "spec-643-Hard_line_breaks",
+    "kind": "doc",
+    "text": "<a href=\"foo\\\nbar\">\n"
+  },
+  {
+    "html": "<p>foo\\</p>",
+    "id": "spec-644-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo\\\n"
+  },
+  {
+    "html": "<p>foo</p>",
+    "id": "spec-645-Hard_line_breaks",
+    "kind": "doc",
+    "text": "foo  \n"
+  },
+  {
+    "html": "<h3>foo\\</h3>",
+    "id": "spec-646-Hard_line_breaks",
+    "kind": "doc",
+    "text": "### foo\\\n"
+  },
+  {
+    "html": "<h3>foo</h3>",
+    "id": "spec-647-Hard_line_breaks",
+    "kind": "doc",
+    "text": "### foo  \n"
+  },
+  {
+    "html": "<p>foo\nbaz</p>",
+    "id": "spec-648-Soft_line_breaks",
+    "kind": "doc",
+    "text": "foo\nbaz\n"
+  },
+  {
+    "html": "<p>foo\nbaz</p>",
+    "id": "spec-649-Soft_line_breaks",
+    "kind": "doc",
+    "text": "foo \n baz\n"
+  },
+  {
+    "html": "<p>hello $.;’there</p>",
+    "id": "spec-650-Textual_content",
+    "kind": "doc",
+    "text": "hello $.;'there\n"
+  },
+  {
+    "html": "<p>Foo χρῆν</p>",
+    "id": "spec-651-Textual_content",
+    "kind": "doc",
+    "text": "Foo χρῆν\n"
+  },
+  {
+    "html": "<p>Multiple     spaces</p>",
+    "id": "spec-652-Textual_content",
+    "kind": "doc",
+    "text": "Multiple     spaces\n"
+  }
+]

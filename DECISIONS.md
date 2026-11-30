@@ -1,0 +1,239 @@
+# lun decision log
+
+Seeded 2026-11-29 from repo history; draft until the maintainer confirms.
+
+Sources: `README.md`, the `docs/` files, code comments and headers, and commit messages (with their hashes). "reason not recorded" means the repo states the choice but not why; the entry then gives the nearest recorded reason, if any. Nothing here is a reason the repo does not give.
+
+## Storage and data model
+
+1. **SQLite is the canonical store; markdown is a view.**
+   - Why: "This keeps agent queries small (SELECT subsets, no big text blobs)." (docs/architecture.md, "Markdown is a view, not a source of truth")
+   - Source: `README.md:25-27`; `docs/architecture.md:16-26`; commit 67ce4c1 ("markdown as a human-facing view only")
+
+2. **Rust with cargo, shipped as one binary.**
+   - Why: "Single binary, nothing to install at runtime — fits the "zero-dependency, CLI-first" constraint." (docs/architecture.md:12-13)
+   - Source: `docs/architecture.md:5-14`; commit 67ce4c1
+
+3. **No third-party crates.** `[dependencies]` is empty, `Cargo.lock` lists only `lun`, and the binary links only the macOS system libsqlite3 and libSystem.
+   - Why: The repo states the rule ("Keep these sections empty", `Cargo.toml:10`) and the nearest benefit is "Single binary, nothing to install at runtime" (docs/architecture.md:12). The reason for the rule itself is reason not recorded.
+   - Source: `README.md:20-23, 152-163`; `Cargo.toml:8-11`; `scripts/check-zero-deps.sh`; commits f929cab, 588c6fa ("Make zero dependencies the headline"), 1c33dd3
+
+4. **SQLite through the system library, not a bundled copy.** `src/sqlite.rs` calls `/usr/lib/libsqlite3.dylib` through FFI.
+   - Why: The first design bundled SQLite and said why: "compiles SQLite in; no system library, keeps the low-dependency constraint" (958ad29). The change to the system library: reason not recorded (c18c9e6 says what changed).
+   - Source: commits c18c9e6, 958ad29; `docs/wiki/installation.md:8-10`; `README.md:160-162`
+
+5. **Keys for new records are `P-`, `T-` and `PR-` plus a random 4-character suffix.** Suffixes come from a 32-character lowercase alphabet and are checked for collisions. Existing sequential keys stay as they are.
+   - Why: "My task count was going to blow past 3 digits eventually" (e2b9f69). The code comment: the suffix "keeps keys short regardless of how many rows exist" (`src/db.rs:1875-1877`).
+   - Source: commit e2b9f69; `src/db.rs:1875-1878, 1901`. Note: the commit message says 0 and 1 are excluded from the alphabet; `src/db.rs:1878` includes both.
+
+6. **Six task statuses, which are the stages of the Obsidian kanban lun replaced.** Order: planning, in-work, review, waiting-on, backlog, closed. New tasks start in planning.
+   - Why: "the same columns as my old Obsidian kanban" (ca1c088). In-work was added so the owner could see agent activity: "I wanted to see what the agents are actually doing" (4a65428).
+   - Source: `README.md:31-47`; `src/db.rs:27-31`; commits ca1c088 (v9), 4a65428 (v12)
+
+7. **Old status names are accepted as input and normalized.** `todo`, `doing`, `in-progress`, `wip`, `follow-up`, `blocked` and `done` map to the new names before validation.
+   - Why: "so nothing that typed `--status done` breaks" (ca1c088).
+   - Source: `docs/schema.md:97-99`; `README.md:44-47`; commits ca1c088, 4a65428
+
+8. **Schema changes go through numbered migrations, and a binary refuses a newer database.** `CURRENT_VERSION` is 12.
+   - Why: "Schema changes go through a `migrations` table; `lun init` applies any pending migration and is idempotent." (docs/schema.md:20-22). The refusal is stated as behavior only; reason not recorded.
+   - Source: `docs/schema.md:20-24`; `src/db.rs:16, 958-961`; commit 958ad29
+
+9. **A CHECK change rebuilds the `tasks` table.** Foreign keys are turned off, the rows are copied, and the foreign keys are checked; ids, notes, logs, links, attachments and PRs are kept.
+   - Why: "SQLite cannot alter a CHECK, so `tasks` is rebuilt" (docs/schema.md:93).
+   - Source: `docs/schema.md:91-99`; commits ca1c088, 4a65428 ("the migration rebuilds `tasks` for the new CHECK and keeps every row")
+
+10. **Every state change writes a log row.** Creates, updates, attachments, links, deletes, archives and note edits all log, with a commit-style message.
+    - Why: Lun's "logical commits": "every state change writes a row here" (docs/schema.md:132-134). For agents: each task keeps a git-style history, so an agent can pull only the slice it needs (docs/wiki/agents.md:8-11).
+    - Source: `docs/schema.md:132-135`; commit 958ad29 ("Every state change writes a logs row with a commit-style message"); `README.md:12-15`
+
+11. **Note edits keep a diff and the full old text.** Schema v10 adds `note_diffs`.
+    - Why: "This lets you recover any previous version of a task's notes without replaying the entire diff chain." (720185b)
+    - Source: commits 720185b, 9a1cc74; `docs/wiki/schema.md:112, 192-195`
+
+12. **Log entries are hash-chained (schema v11).** Each entry carries a SHA-256 hash chained to the previous entry of the same project or task. `lun log <hash>` shows the notes diff, and `--old-notes` prints the notes as they were before it.
+    - Why: The subject says the purpose: "recover notes by hash". The body says the `--old-notes` output "can be piped straight back into `lun task edit --notes`". Why the chain itself: reason not recorded.
+    - Source: commit 55fd3cc; `docs/wiki/web-ui.md:228-233`
+
+13. **Edits without `--message` log what changed.** The message names the field changes instead of a generic "edit" line.
+    - Why: reason not recorded. The commit says the new messages replace the generic text.
+    - Source: commit f2dc5ad
+
+14. **Deletes are permanent, and the project keeps a trace.** `lun rm task` and `lun rm proj` remove the record, its history, note diffs, links, attachment rows and PRs. Managed attachment copies are removed from disk; path-linked files never are. A DELETE entry goes on the project, or on P-000.
+    - Why: For the trace: the project's own history goes with it, so the trace is "since the project's own history goes with it" (e2253d3). For permanence itself: reason not recorded.
+    - Source: commits 9c7c2d5, e2253d3; `docs/wiki/log-system.md:21`
+
+15. **P-000 "Unassigned" cannot be deleted.**
+    - Why: reason not recorded for the refusal. P-000 is the fallback project for tasks without one (docs/schema.md:203-206).
+    - Source: commit e2253d3 ("P-000 Unassigned can never be deleted."); `docs/schema.md:12-14, 203-206`
+
+16. **Deleting a project with tasks needs an explicit choice.** The CLI refuses unless `--move-to` or `--cascade` is given. The web UI's cascade needs a ticked confirmation box, and the server re-checks it.
+    - Why: "re-checks it so Enter or a scripted click cannot send cascade." (49a73d1)
+    - Source: commits e2253d3, 49a73d1; `docs/wiki/web-ui.md:69`
+
+17. **Archive, not close, is the `x` action.** `x` archives a card with a 10-second Undo; `lun task unarchive` restores it. Closing is done from the task window or with `d` and `u`.
+    - Why: "It archives the task (nothing is erased)" (4991a90).
+    - Source: commits 4991a90, 9c7c2d5; `docs/wiki/web-ui.md:64-68`
+
+## Board discovery and the CLI
+
+18. **The board is found the way git finds a repository, and the search never reaches `$HOME`.** The nearest `.lun/lun.db` at or above the working directory is used. There is no override variable.
+    - Why: "so a stray `~/.lun` cannot capture every project below it" (`src/root.rs:6-8`). "This is what makes a second board (~/personal-board) safe" (ee41ce0).
+    - Source: `src/root.rs:3-10, 24-37, 42-48`; commit ee41ce0; `docs/wiki/installation.md:69-78`
+
+19. **`lun init` never walks up.** It creates the board in the current directory and warns when that nests inside another board.
+    - Why: "`lun init` never walks: it always creates the board in the current directory." (`src/root.rs:8-9`). An agent should not run it in a subdirectory, because "it would create a second, empty board" (docs/wiki/agents.md:28-29).
+    - Source: `src/root.rs:8-9`; `src/main.rs:144-151`; `docs/wiki/agents.md:27-34`
+
+20. **`lun serve` never creates a board.** It needs an existing board and fails in the wrong directory.
+    - Why: "so a wrong working directory fails loudly." (`src/main.rs:171-172`)
+    - Source: `src/main.rs:169-172`; commit ee41ce0
+
+21. **Bare `lun` opens the TUI only on a terminal.** Piped output keeps the plain banner.
+    - Why: "piped/redirected output keeps the plain banner so scripts can still capture `lun` output." (`src/main.rs:82-84`)
+    - Source: `src/main.rs:6-7, 81-84`; commit 792b242
+
+22. **Keys and names resolve by exact match, and failures exit nonzero.** Exit 2 for usage and resolution errors, 1 for DB and IO errors.
+    - Why: reason not recorded. The header cites the plan: "Resolution rules (per docs/plan.md)".
+    - Source: `src/cli.rs:34-40`; commit 92a09e0
+
+23. **The CLI and the TUI share the history formatter.**
+    - Why: "one formatter, two surfaces — no drift" (f08ca9f)
+    - Source: commit f08ca9f; `src/cli.rs` (`task_log_entry_lines` and related functions)
+
+24. **Commands prompt for a commit message unless `--message` is given.** Closing stdin accepts the defaults.
+    - Why: "**Never block on a prompt.**" (docs/wiki/agents.md:35)
+    - Source: `README.md:113-116`; `docs/wiki/agents.md:35-39`
+
+## For agents
+
+25. **Agents read the least that answers the question.** The CLI offers `brief`, `--fields`, `--log N`, `log -N --oneline` and `log --since`.
+    - Why: "Load the least that answers the question; widen only if it does not." (docs/wiki/agents.md:66)
+    - Source: `docs/wiki/agents.md:8-11, 64-66`; commits dc766d0, 873b985
+
+26. **Write `--message` text that says why.** The message is what `lun log` shows.
+    - Why: "write `--message` text that says *why* the change happened." (docs/wiki/agents.md:112-114)
+    - Source: `docs/wiki/agents.md:112-114`
+
+27. **lun has no watcher or notification feature.** A card's status change does not run a command or post to a URL. The watcher commits c79cd7d, 46f78ec, d433fe2, 0d22e77 and c84b6f3 were reverted.
+    - Why: "it should stay agent-agnostic, and each session can watch a card and set up its own cron instead." (5e4092e)
+    - Source: commit 5e4092e. At 5e4092e the only "watch" in `src/` is the `data_version` poll (`src/server.rs:249-254`).
+
+## Web board and TUI
+
+28. **The web board is served by `lun serve` from the same database.** One server per board; boards are separate directories with separate servers.
+    - Why: "They share nothing: separate databases, separate processes, so one going down never affects the other." (docs/wiki/web-ui.md:38-43)
+    - Source: `README.md:16-18, 82-85`; `docs/wiki/web-ui.md:38-43`; `docs/wiki/installation.md:80-88`
+
+29. **Live updates use server-sent events, plus a one-second poll for writes from other processes.** The poll reads `PRAGMA data_version`.
+    - Why: "so an agent's `lun` command moves the card in my open browser about a second later, with no reload." (4a65428)
+    - Source: commit 4a65428; `src/server.rs:249-254`; `src/db.rs:459-463`; `docs/wiki/web-ui.md:180-197`
+
+30. **The database uses WAL mode, and every connection has a 5000 ms busy timeout.**
+    - Why: "only `lun serve` set a busy timeout, so a CLI write colliding with the server could fail with "database is locked": every connection sets it now" (4a65428). The same commit fixed "the things that were actually slow and fragile".
+    - Source: `src/db.rs:419, 428`; commit 4a65428; `docs/wiki/agents.md:40-43`
+
+31. **The HTTP server is std-only, with one thread per connection.** It replaced axum, tokio, tower and hyper.
+    - Why: reason not recorded. The commit says what changed. The zero-dependency rule (entry 3) is the context.
+    - Source: commits 47b440d, f0c48c5
+
+32. **The web app is embedded in the binary.** `static/` files are compiled in with `include_bytes!` from an explicit list.
+    - Why: reason not recorded for embedding. The nearest recorded reason is "Single binary, nothing to install at runtime" (docs/architecture.md:12).
+    - Source: `src/server.rs:20-29`; commit f0c48c5; `docs/architecture.md:11-12`
+
+33. **The page is served network-first, with the cache as the offline fallback.** The cache name is bumped when the UI changes.
+    - Why: "Serve the page network-first so a rebuilt UI stops hiding behind the PWA cache" (6e7b720)
+    - Source: commit 6e7b720; `docs/wiki/web-ui.md:251-261`; `static/sw.js:2`
+
+34. **Notes render every line, and raw markdown shows only on the line being edited.**
+    - Why: "so the raw text never shows on lines you are not touching." (docs/wiki/web-ui.md:99-100)
+    - Source: `README.md:56-58`; `docs/wiki/web-ui.md:96-100`; commit 297f8a8
+
+35. **Markdown output is sanitized.** Raw HTML is dropped, and link and image URL schemes are checked.
+    - Why: reason not recorded. The test file calls its checks "Adversarial safety checks".
+    - Source: `docs/wiki/web-ui.md:124-125`; commit 0680129 ("validates link/image URL schemes, and drops raw HTML"); `tests/markdown_safety.rs:1`
+
+36. **The markdown renderer is std-only and checked against the old pipeline.** A fixture of 652 CommonMark 0.31.2 examples holds the old pipeline's output.
+    - Why: reason not recorded for the port (see entry 3). The commit says the output "is not yet byte-identical to the old pipeline for every extension".
+    - Source: commits 0af6ae2, 5d07948; `tests/markdown_spec.rs:1`; `tests/fixtures/markdown/spec_0_31_2_oracle.json`
+
+37. **A Mail message is linked through its `.eml` file, and its link uses Mail's own form.** A dropped message is stored as `message:%3C<id>%3E`.
+    - Why: "Safari never completes a drag straight from Apple Mail onto a web page, but it does take the message file Mail saves." (005d5fc). The stored form is "the form that reopens the message in Mail on macOS and iOS" (de23be7).
+    - Source: commits 005d5fc, de23be7; `docs/wiki/web-ui.md:61`
+
+38. **TUI notes save on Esc.** `e` or `i` edits the notes; Esc saves and leaves; Ctrl-S saves and stays. An unchanged draft writes no log row. Each save logs `UPDATE` with the line-count change.
+    - Why: "The TUI was read-only until now (notes edits were in-memory drafts that vanished on exit)." (1062b3a)
+    - Source: commit 1062b3a; `tests/phase6.rs`
+
+39. **TUI file drops copy the file first, and undo the copy on failure.** The copy goes to `.lun/attachments/`, an ATTACH entry and a link line are written, and the notes are saved in the same gesture.
+    - Why: "so there is never a dangling file without a record." (1062b3a)
+    - Source: commit 1062b3a
+
+40. **The TUI runs on an in-tree terminal layer.** ratatui and crossterm were replaced by `src/tui/`.
+    - Why: reason not recorded. The commit says what changed; the zero-dependency rule (entry 3) is the context.
+    - Source: commits b0e3cf2, 980ad08, 66c2c8c; `README.md:164-174`
+
+41. **The nvim plugin stays thin.** `:Lun` runs the TUI in nvim's `terminal`. The link key hands the link under the cursor to `lun open-uri`, which calls macOS `open`.
+    - Why: "the plugin is deliberately thin (extraction + one shell call), so the open logic, error handling, and optional log-on-write all live in lun where they are testable and reusable from the CLI." (a84746a). The TUI "needs a TTY + alternate screen, and `terminal` gives exactly that" (a84746a).
+    - Source: commit a84746a; `lua/lun/init.lua:1-12`
+
+42. **Links are opened with macOS `open`, and `LUN_OPEN_BIN` overrides it.**
+    - Why: reason not recorded. The README says `open` is used "only for optional extras and are never required for normal use".
+    - Source: `README.md:181-184`; `src/cli.rs:1866`
+
+## Attachments and links
+
+43. **Files inside the board are copied; files outside are linked by path after a y/N prompt.** Name collisions get `-2`, `-3` suffixes. Path links store the absolute path and no copy.
+    - Why: "keeping the DB as the single source of truth" (copies live under `.lun/attachments/`). "The y/N prompt is the plan's opt-in gate for linking outside the repo." (eeff409)
+    - Source: commit eeff409; `.gitignore:2-6`
+
+## Git and PRs
+
+44. **PRs: one open PR per task, and merging closes the task.** Commands are `lun pr new`, `show`, `ls` and `merge`. PR keys follow the same suffix scheme as other keys.
+    - Why: "a merged PR means the task is finished" (docs/schema.md:233-234). Why one open PR per task: reason not recorded (docs/schema.md:193 states it).
+    - Source: `docs/schema.md:180-196, 222-244`; commits e564bf0, e2b9f69
+
+45. **Git is optional, and a git failure never undoes the logical merge.** `pr merge` records the merge first. It runs `git merge` only in a git repository on the target branch with a local source branch; a failure is reported.
+    - Why: "Keeping the git glue best-effort (report, don't roll back) means the canonical log is always consistent even when the working tree can't be merged." (e564bf0)
+    - Source: commit e564bf0; `docs/schema.md:239-244`; `README.md:181-184`
+
+## Build, release and project scope
+
+46. **`make install` unlinks the old binary before copying.**
+    - Why: "Copying over ~/.local/bin/lun in place kept the old inode, and the freshly installed lun died with Killed: 9 (stale code-signature cache)." (71ad101)
+    - Source: `Makefile:28-30`; commit 71ad101
+
+47. **The release binary is stripped.**
+    - Why: reason not recorded. The README states it.
+    - Source: `Cargo.toml:15-16`; `README.md:149-150`; commit c1d8970
+
+48. **lun targets macOS.** It uses `open`, Mac linking and attachments, and the system libsqlite3 and libSystem.
+    - Why: The README describes lun as "a zero-dependency, CLI-first, markdown-formatted task and project version-control tracker for macOS". The reason for macOS only: reason not recorded.
+    - Source: `README.md:1-3`; `docs/architecture.md:50-53`
+
+49. **The work was split into ten phases, all of them now implemented.** The plan is `docs/plan.md`.
+    - Why: reason not recorded. The commit that captured the plan says it is "from the lun spec".
+    - Source: commits 67ce4c1, c1d8970; `README.md:51`; `docs/plan.md`
+
+50. **The public site is deployed to GitHub Pages from `site/`.** The workflow runs on a push to `main` that changes `site/` or the workflow.
+    - Why: reason not recorded. The commit says what was added.
+    - Source: `.github/workflows/pages.yml:1-9`; commits 5db0a8c, 9faf1f7
+
+51. **Tests are integration files, one per phase or feature.** No file was added for phase 7 because "the `tests/` directory is user-owned" (1062b3a). Later phases did add test files. No workflow runs the tests.
+    - Why: the quoted reason above, for phase 7 only. Why no CI runs them: reason not recorded.
+    - Source: `Makefile:23-24`; commits 1062b3a, c1d8970; `.github/workflows/` (holds only `pages.yml`)
+
+52. **The site's agent-queue demo is a scripted animation in the page, not a recorded video or GIF.** `#agents` in `site/index.html` shows one queued card being parked, watched and woken while `site/script.js` types the commands.
+    - Why: the site stays plain files with no build step, so there is no binary asset to regenerate every time the CLI output changes and nothing to re-encode; the transcript is text, so it stays crisp at every width, is selectable and is copied verbatim from a real session on a scratch board. A recording would also invite the impression that lun watches the board itself, which decision 27 forbids: the animation shows the poll loop as the agent's own.
+    - Source: `site/index.html` (`#agents`), `site/script.js` (agent queue demo), `site/styles.css` (`agent queue` block); Colton's request 2026-11-30.
+
+53. **The site's section headings name the surfaces, not git.** `site/index.html` now reads "Zero dependencies. 100% local.", "Try out the UI.", "A CLI for agents. TUI and web UI for humans." and "Always-working agents. The board is the queue." The old headings ("Nothing to download but this repo.", "The board, in miniature.", "Git underneath. A board on top.", "Queue it now. Run it when the gate opens.") are gone, along with the supporting copy that repeated them.
+    - Why: "Git underneath" was false. The board is one SQLite file (decision 1), not a git repository, and git is only optional glue (decision 45), so the page now states what the product has: a CLI the agents drive, plus a TUI and web board for the person, the same split `README.md:7-18` uses. "100% local" makes the no-cloud property explicit (zero crates, decision 3, and no outbound network use at all); "always-working agents, the board is the queue" describes the queue without implying a scheduler or watcher, which decision 27 forbids.
+    - Source: `site/index.html`, `site/styles.css` (the 4-cell zero-deps band); Colton's request 2026-11-30, task T-epj9. The agent-queue animation of decision 52 is unchanged, except that its step labels are now Queue / Keep working / Wake and start. The hero `<h1>`, the `<title>` and `og.png` keep the "Git for tasks and projects" positioning line on purpose: one positioning line per page, per the showcase-site rule.
+
+54. **The install section moved into the hero, and the agents section leads with agent-agnostic and cheap history.** `site/index.html` no longer has a `#install` section: its card ("Three commands. One board.", the three copy-able commands and the toolchain note) sits under the hero grid as `.hero-install`, keeping `id="install"` so the nav, the footer link and the hero CTA still land on it. The page now ends on `#agents`, whose head reads "Any agent. Cheap history." above a three-cell band (`0` per-agent integrations, `3` commits not the whole log, `2` levels: task and project) and a one-line `--since` note; the queue demo follows under a smaller "Always-working agents. The board is the queue." sub-head. The "A CLI that reads in slices" feature card became "Bulk edits, and grep" so the grid does not repeat the band.
+    - Why: Colton asked for agent-agnostic and context-cheap history as selling points, and for room by cutting the last section and merging it into the first. The band uses countable facts and real commands (`lun log T-014 -3 --oneline`, `lun log P-002 -5 --oneline`, `lun log --since 120 --oneline`, `lun brief`, all documented in `docs/wiki/agents.md`) because the claim is that an agent reads a slice instead of the record. "Agent-agnostic" is true by construction: there is no SDK, plugin or MCP server, only a CLI over one SQLite file (decisions 1 and 3), so any runtime that can run a command drives the board. No watcher or scheduler is implied, per decision 27.
+    - Source: `site/index.html` (`#agents` band, `.hero-install`), `site/styles.css` (`.agent-band`, `.aq-subhead`, `.hero-install`); Colton's request 2026-11-30, task T-pc3n; `docs/wiki/agents.md` "History: pull only what you need".
+
+55. **No personal identifiers in the repo: the default bind is loopback, and docs and examples use your own Tailscale address.** `lun serve` with no BIND now binds `127.0.0.1:9120` (`src/main.rs:170`), the help line (`src/cli.rs:501`) and the wiki say so, and the remote-access recipes read `lun serve "$(tailscale ip -4):9120"` instead of a fixed tailnet address. `scripts/serve-wrapper.sh` resolves the binary from `$HOME` and the address from `tailscale ip -4` (overridable with `LUN_BIN` / `LUN_BIND`); `scripts/com.lun.serve.plist` uses `/Users/you` with a comment to substitute your home; and the example board in `docs/plan.md` and the phase tests uses generic software projects (`webapp`, `data-pipeline`).
+    - Why: the repo is public. The old default published the maintainer's own Tailscale IPv4 address, the two example launchd files published his home directory path, and the example data described his research pipeline; none of it is needed to use lun. Loopback is also the safer default for anyone else installing it: exposing the board on a network address becomes an explicit opt-in `lun serve <bind>`.
+    - Source: `src/main.rs:170`, `src/cli.rs:501`, `docs/wiki/*.md`, `scripts/serve-wrapper.sh`, `scripts/com.lun.serve.plist`, `docs/plan.md`, `tests/phase3.rs`; Colton's request 2026-11-30 ("completely erase that personal information from the repository").

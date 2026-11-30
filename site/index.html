@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>lun — git for tasks and projects</title>
+<meta name="description" content="lun is git for tasks and projects: a zero-dependency, agent-agnostic CLI task tracker for macOS. Any agent drives it from the shell, every change is a commit, and an agent reads the three entries it needs instead of the whole log. One SQLite file backs the CLI, the web kanban board and the TUI.">
+<meta name="theme-color" content="#08090c">
+<link rel="canonical" href="https://coltonkawamura.github.io/lun/">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="lun — git for tasks and projects">
+<meta property="og:description" content="Git for tasks and projects. Agent-agnostic: anything with a shell drives the board, no SDK or plugin. Zero dependencies, every change a commit, and history an agent reads in slices — three entries of a task, or five of a project.">
+<meta property="og:url" content="https://coltonkawamura.github.io/lun/">
+<meta property="og:image" content="https://coltonkawamura.github.io/lun/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="lun — git for tasks and projects">
+<meta name="twitter:description" content="Git for tasks and projects. Agent-agnostic: anything with a shell drives the board, no SDK or plugin. Zero dependencies, every change a commit, and history an agent reads in slices — three entries of a task, or five of a project.">
+<meta name="twitter:image" content="https://coltonkawamura.github.io/lun/assets/og.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="lun home">
+      <img src="assets/mark.svg" alt="" width="28" height="28">
+      <span class="brand-name">lun</span>
+      <span class="brand-tag">task tracker</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#zero-deps">Zero deps</a>
+      <a href="#features">Features</a>
+      <a href="#agents">Agents</a>
+      <a href="#demo">Try it</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/ColtonKawamura/lun/tree/main/docs/wiki">Docs</a>
+    </nav>
+    <a class="gh-btn" href="https://github.com/ColtonKawamura/lun" aria-label="lun on GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Zero dependencies · Agent-agnostic · macOS</p>
+        <h1>Git for tasks<br><span class="grad">and projects.</span></h1>
+        <p class="lede">lun is a zero-dependency task and project tracker built for agents and the humans who supervise them. File work from the shell, then watch the same tasks move across a real kanban board — in the browser, on your phone, or in the terminal.</p>
+        <div class="hero-cta">
+          <a class="btn primary" href="#install">Install lun</a>
+          <a class="btn ghost" href="https://github.com/ColtonKawamura/lun">View on GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <ul class="hero-meta" aria-label="At a glance">
+          <li>MIT</li>
+          <li>Zero dependencies</li>
+          <li>Any agent</li>
+          <li>Rust + macOS</li>
+          <li>v0.1.0</li>
+        </ul>
+      </div>
+
+      <div class="hero-visual">
+        <div class="term" aria-label="Example lun CLI session">
+          <div class="term-bar">
+            <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">~/repos — lun</span>
+            <span class="term-live">agent</span>
+          </div>
+          <div class="term-body" id="hero-term">
+            <div class="term-static sr-only">
+              lun brief --last lists one line per open task. lun task updates a status and records a commit. lun log -3 --oneline shows the three newest entries.
+            </div>
+          </div>
+        </div>
+        <div class="float-chip chip-a" aria-hidden="true"><span class="dot planning"></span> planning</div>
+        <div class="float-chip chip-b" aria-hidden="true"><span class="dot closed"></span> committed</div>
+      </div>
+    </div>
+
+    <!-- install lives in the hero: three commands, one card -->
+    <div class="wrap hero-install" id="install">
+      <div class="install-card">
+        <div class="install-glow" aria-hidden="true"></div>
+        <div class="install-copy">
+          <p class="eyebrow">Get started</p>
+          <h2>Three commands.<br>One board.</h2>
+          <p class="section-lede">Builds a single stripped binary from nothing but this repo: no crates to download, and SQLite comes from macOS itself. Requires macOS and a Rust toolchain.</p>
+          <div class="install-actions">
+            <a class="btn ghost" href="https://github.com/ColtonKawamura/lun">Clone the repo <span aria-hidden="true">↗</span></a>
+            <a class="btn ghost" href="https://github.com/ColtonKawamura/lun/blob/main/docs/wiki/installation.md">Installation guide</a>
+          </div>
+          <p class="small-note">Homebrew tap is on the roadmap. <code>make uninstall</code> removes the binary.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-n">1</span>
+            <div class="step-body">
+              <p>Build the release binary</p>
+              <div class="cmd-row"><code>make</code><button class="copy" type="button" data-copy="make" aria-label="Copy make">Copy</button></div>
+            </div>
+          </li>
+          <li>
+            <span class="step-n">2</span>
+            <div class="step-body">
+              <p>Install it on your PATH</p>
+              <div class="cmd-row"><code>make install</code><button class="copy" type="button" data-copy="make install" aria-label="Copy make install">Copy</button></div>
+              <span class="step-hint">→ ~/.local/bin/lun</span>
+            </div>
+          </li>
+          <li>
+            <span class="step-n">3</span>
+            <div class="step-body">
+              <p>Make a board and open it</p>
+              <div class="cmd-row"><code>cd ~/repos &amp;&amp; lun init &amp;&amp; lun serve</code><button class="copy" type="button" data-copy="cd ~/repos &amp;&amp; lun init &amp;&amp; lun serve" aria-label="Copy board commands">Copy</button></div>
+              <span class="step-hint">→ web board on :9120 · <code>lun</code> alone opens the TUI</span>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ZERO DEPENDENCIES ============ -->
+  <section class="section zd-section" id="zero-deps" aria-labelledby="zd-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">No crates · no cloud · no account</p>
+        <h2 id="zd-title">Zero dependencies.<br>100% local.</h2>
+        <p class="section-lede">Every parser, HTTP server, renderer and terminal toolkit lun needs is source in the repository. The only things it borrows are the SQLite engine and the C runtime that macOS already ships, so a clean build fetches nothing. And nothing leaves the machine at run time: no login, no telemetry, no sync service — your board is a file on your disk.</p>
+      </div>
+
+      <div class="zd-grid reveal">
+        <div class="zd-item">
+          <span class="zd-num">0</span>
+          <span class="zd-label">crates in Cargo.toml</span>
+          <p>No dependency list to resolve. <code>cargo build --offline</code> works from an empty target directory.</p>
+        </div>
+        <div class="zd-item">
+          <span class="zd-num">1</span>
+          <span class="zd-label">package in Cargo.lock</span>
+          <p>The lockfile names lun and nothing else: no transitive tree to audit, pin or update.</p>
+        </div>
+        <div class="zd-item">
+          <span class="zd-num">2</span>
+          <span class="zd-label">system libraries linked</span>
+          <p><code>libsqlite3</code> and <code>libSystem</code>, both part of macOS. No vendored SQLite, no bundled runtime.</p>
+        </div>
+        <div class="zd-item">
+          <span class="zd-num">0</span>
+          <span class="zd-label">network calls in normal use</span>
+          <p>No sign-in, no telemetry, no sync server. <code>lun serve</code> listens on your machine and writes only to <code>.lun/</code>.</p>
+        </div>
+      </div>
+
+      <p class="zd-proof reveal">Check it yourself: <code>scripts/check-zero-deps.sh</code> fails if a dependency appears, if the lockfile grows, or if the binary links anything outside <code>/usr/lib</code>.</p>
+    </div>
+  </section>
+
+  <!-- ============ INTERACTIVE DEMO ============ -->
+  <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <div class="section-head demo-head reveal">
+        <div>
+          <p class="eyebrow">Live demo</p>
+          <h2 id="demo-title">Try out the UI.</h2>
+        </div>
+        <p class="section-lede">The real web board, running on demo data. Drag a card between columns. Open one to see notes, links and history. Press <kbd>d</kbd> / <kbd>u</kbd> on a focused card to shift it.</p>
+      </div>
+
+      <div class="demo-shell reveal">
+        <div class="demo-topbar">
+          <span class="demo-brand"><img src="assets/mark.svg" alt="" width="20" height="20"> lun</span>
+          <span class="demo-path">~/repos/</span>
+          <span class="demo-project">All Projects <span aria-hidden="true">▾</span></span>
+          <span class="demo-views"><span class="on">Board</span><span>List</span></span>
+          <span class="demo-new">+ New</span>
+          <span class="demo-badge">demo</span>
+        </div>
+        <div class="demo-board" id="demo-board" aria-label="Interactive kanban demo"></div>
+        <div class="demo-footer">
+          <span><kbd>j</kbd><kbd>k</kbd> move</span>
+          <span><kbd>⏎</kbd> open</span>
+          <span><kbd>d</kbd><kbd>u</kbd> status</span>
+          <span><kbd>esc</kbd> close</span>
+          <span class="demo-note">Demo data · every drop is an UPDATE in the log</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FEATURES ============ -->
+  <section class="section" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The toolbox</p>
+        <h2 id="features-title">A CLI for agents.<br>TUI and web UI for humans.</h2>
+        <p class="section-lede">Agents script against the CLI; you work the same tasks by hand in the terminal or the browser. Each card carries its own notes, links, attachments and history, and the whole board is one SQLite file you can copy.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature reveal">
+          <span class="feature-kicker">History</span>
+          <h3>Every change is a commit</h3>
+          <p>Status moves, edits and notes land in a git-style log. Read just the newest three entries with <code>lun log -3 --oneline</code>.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-kicker">For agents</span>
+          <h3>Bulk edits, and grep</h3>
+          <p>Move a comma list of tasks in one call — <code>lun task T-014,T-015 --status review</code> — and find anything later with <code>lun grep</code>.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-kicker">For humans</span>
+          <h3>Terminal, browser, phone</h3>
+          <p>A full-screen vim-flavoured TUI, a live kanban board and an installable PWA — the human side of the same database the CLI writes to.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-kicker">Notes</span>
+          <h3>Markdown that renders where you type</h3>
+          <p>Obsidian-style live preview with tables, checkboxes, code and KaTeX math. Every note edit keeps a recoverable diff.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-kicker">Links &amp; files</span>
+          <h3>Drop a link. Keep the trail.</h3>
+          <p>Drag a URL or a Mail <code>.eml</code> onto a card. Attachments live beside the board; PRs attach to the task they belong to.</p>
+        </article>
+        <article class="feature reveal">
+          <span class="feature-kicker">Storage</span>
+          <h3>One file, no sync server</h3>
+          <p><code>.lun/lun.db</code> holds tasks, logs and diffs. WAL mode keeps CLI and web writes safe side by side; back up with <code>cp</code>.</p>
+        </article>
+      </div>
+      <p class="feature-more reveal">Also: zsh/bash completion, an nvim plugin, Obsidian import, bulk edits, filters and archive with undo.</p>
+    </div>
+  </section>
+
+  <!-- ============ AGENT QUEUE ============ -->
+  <section class="section aq-section" id="agents" aria-labelledby="aq-title">
+    <div class="wrap">
+      <div class="section-head aq-head reveal">
+        <div>
+          <p class="eyebrow">For agents · any agent</p>
+          <h2 id="aq-title">Any agent.<br>Cheap history.</h2>
+        </div>
+        <p class="section-lede">Nothing to install on the agent's side: lun is a CLI over one SQLite file, so Hermes, Claude Code, Codex, a cron job or a shell script all read and write the same board — no SDK, no MCP server, no per-tool glue. And because every change is a commit, an agent loads the three entries it needs, not the whole record.</p>
+      </div>
+
+      <div class="agent-band reveal">
+        <div class="ab-item">
+          <span class="ab-num">0</span>
+          <span class="ab-label">per-agent integrations</span>
+          <p>No SDK, plugin or MCP server to write per tool. Anything that can run a command can read and move a card.</p>
+        </div>
+        <div class="ab-item">
+          <span class="ab-num">3</span>
+          <span class="ab-label">commits, not the whole log</span>
+          <p><code>lun log T-014 -3 --oneline</code> returns the three newest entries of one task, one line each — the slice that answers “where was this?”.</p>
+        </div>
+        <div class="ab-item">
+          <span class="ab-num">2</span>
+          <span class="ab-label">levels: task and project</span>
+          <p><code>lun log P-002 -5 --oneline</code> does the same across a project's tasks, so an agent can pick work back up without reading every card.</p>
+        </div>
+      </div>
+
+      <p class="ab-proof reveal">Resuming is just as cheap: <code>lun log --since 120 --oneline</code> returns only the entries after the last id the agent saw — an empty answer is the cheap “nothing moved” — and <code>lun brief</code> prints one line per open task.</p>
+
+      <div class="aq-subhead reveal">
+        <h3>Always-working agents. The board is the queue.</h3>
+        <p>An agent finishes a card and takes the next one without being asked. Work that has to wait sits in <code>waiting-on</code> behind its gate, and the agent's own loop starts it the moment the gate closes. lun schedules nothing — the board holds the queue, the agent does the working.</p>
+      </div>
+
+      <div class="aq-stage reveal">
+        <div class="aq-pane aq-board-pane">
+          <div class="aq-pane-bar">
+            <span class="aq-brand"><img src="assets/mark.svg" alt="" width="18" height="18"> lun</span>
+            <span class="aq-pane-title">notes app</span>
+            <span class="aq-clock" id="aq-clock">tick 0</span>
+          </div>
+          <div class="aq-board" id="aq-board" aria-label="Miniature board following the agent's queued card"></div>
+        </div>
+
+        <div class="aq-pane aq-term-pane">
+          <div class="term aq-term">
+            <div class="term-bar">
+              <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="term-title">~/repos — agent</span>
+              <span class="term-live" id="aq-live">waiting</span>
+            </div>
+            <div class="term-body aq-term-body" id="aq-term">
+              <div class="sr-only">An agent parks T-96yk in waiting-on behind T-qsv7, keeps working its other cards, and reads lun task T-qsv7 --fields status until it prints status: closed, then moves its own card to in-work. lun has no watcher; the queue is the board and the loop belongs to the agent.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="aq-steps reveal" id="aq-steps">
+        <div class="aq-step" data-step="park">
+          <span class="aq-n">1</span>
+          <div>
+            <h3>Queue</h3>
+            <p>Move the card to <code>waiting-on</code> and label it with the gate, <code>waiting-on-t-qsv7</code>. The board says out loud what the work is behind, so the queue outlives the agent's memory.</p>
+          </div>
+        </div>
+        <div class="aq-step" data-step="watch">
+          <span class="aq-n">2</span>
+          <div>
+            <h3>Keep working</h3>
+            <p>The agent doesn't sit on it: it takes the next free card while its loop reads <code>lun task T-qsv7 --fields status</code> once a tick — one line back, no history to parse.</p>
+          </div>
+        </div>
+        <div class="aq-step" data-step="wake">
+          <span class="aq-n">3</span>
+          <div>
+            <h3>Wake and start</h3>
+            <p><code>status: closed</code> while its own card still reads <code>waiting-on</code>, and the agent moves it to <code>in-work</code> and starts. A crash costs a tick, not the task: the queue is in the database.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="aq-foot reveal">
+        <p class="aq-note">No watcher, no daemon, no scheduler in lun: <code>lun task &lt;key&gt; --fields status</code> prints one line and exits, so any script, cron job or agent can keep looping. The board holds the queue; the agent brings the always-working.</p>
+        <button class="aq-toggle" id="aq-toggle" type="button">Pause</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="24" height="24"><span class="brand-name">lun</span></a>
+      <p>Task tracking, version controlled.<br>Built with Rust, macOS, and a stubborn dislike of cloud sync.</p>
+    </div>
+    <div class="footer-links">
+      <div>
+        <h4>Product</h4>
+        <a href="#features">Features</a>
+        <a href="#demo">Try the UI</a>
+        <a href="#install">Install</a>
+      </div>
+      <div>
+        <h4>Docs</h4>
+        <a href="https://github.com/ColtonKawamura/lun/tree/main/docs/wiki">Wiki</a>
+        <a href="https://github.com/ColtonKawamura/lun/blob/main/docs/wiki/cli-commands.md">CLI reference</a>
+        <a href="https://github.com/ColtonKawamura/lun/blob/main/docs/wiki/agents.md">For agents</a>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <a href="https://github.com/ColtonKawamura/lun">GitHub</a>
+        <a href="https://github.com/ColtonKawamura/lun/issues">Issues</a>
+        <a href="https://github.com/ColtonKawamura/lun/blob/main/LICENSE">MIT License</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>© <span id="year">2026</span> Colton Kawamura</span>
+    <span class="footer-mono">.lun/lun.db · schema v12</span>
+  </div>
+</footer>
+
+<!-- Demo task modal -->
+<div class="modal-overlay" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+    <div class="modal-head">
+      <div>
+        <span class="modal-key" id="modal-key">T-0000</span>
+        <h3 id="modal-title">Task title</h3>
+      </div>
+      <button class="modal-x" id="modal-close" type="button" aria-label="Close task window">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-fields" id="modal-fields"></div>
+      <div class="modal-section">
+        <h4>Notes</h4>
+        <div class="modal-notes" id="modal-notes"></div>
+      </div>
+      <div class="modal-section">
+        <h4>History</h4>
+        <div class="modal-history" id="modal-history"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="modal-hint"><kbd>esc</kbd> close · rewrite this demo as much as you like</span>
+      <button class="btn ghost small" id="modal-done" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+# Web UI
+
+The web UI is a PWA with real-time updates, touch support, and offline capability.
+
+## Starting the Server
+
+```sh
+lun serve                         # Default: 127.0.0.1:9120
+lun serve "$(tailscale ip -4):9120"   # Your Tailscale IP, for remote access
+lun serve 0.0.0.0:9120           # All interfaces
+lun serve 127.0.0.1:8080         # Local only
+```
+
+## Features
+
+- **Responsive**: Works on desktop, tablet, and mobile
+- **Touch-friendly**: Thumb-sized header controls, cards drag between columns, and columns snap-scroll on phones
+- **Offline**: Service worker caches the app shell and API responses
+- **Live**: the board pushes updates over server-sent events (`/api/events`), so a card moves the moment an agent's CLI or the TUI touches it — no reload, no polling
+- **Markdown**: Notes render live, Obsidian-style: every line shows rendered, and only the line you are editing shows its raw markdown. Logs render markdown
+- **Math**: KaTeX renders equations (`$F=ma$`)
+
+## UI Layout
+
+### Header
+- The `lun` wordmark with the board's directory next to it (`~/repos/`,
+  `~/personal-board/`; full path on hover; it stays on the wordmark row on
+  phones). It comes from `GET /api/board`, so with several boards each tab
+  says which one it is. The label stays hidden if that call fails.
+- The project picker (`All Projects` by default)
+- A Board / List view toggle
+- `+ New` for a card and `+ Project` for a project; `Delete project` appears
+  while a real project is selected (hidden on All Projects and `P-000`)
+- The page title row names the selected project on desktop; on phones it is
+  hidden because the picker already names it
+- Controls wrap onto extra rows on narrow screens instead of scrolling
+  sideways
+
+## Several boards
+Run one `lun serve` per board, each from inside that board's directory and on
+its own port (for example `~/repos` on `:9120` and `~/personal-board` on
+`:9121`). They share nothing: separate databases, separate processes, so one
+going down never affects the other. See
+[Installation](installation.md#multiple-boards).
+
+### Board
+Five columns, left to right — the task statuses:
+
+| Column | Color | Meaning |
+|---|---|---|
+| Planning | blue | scope still being worked out; new cards start here |
+| Review | magenta | back with results, a decision, or a PR to review |
+| Waiting-On | amber | out with other people or an external process |
+| Backlog | slate | parked for later |
+| Closed | green | finished |
+
+- Cards show task key, title, priority, scope, assignee and project (a
+  colored dot plus the project name)
+- On phones each column is ~85% of the viewport wide and the board snaps
+  from column to column as you scroll sideways
+- A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Ctrl+L` opens the same link from the keyboard
+- **Drag a link onto a card** (a URL from a browser tab, or a link from any app) to save it on that task. A Mail message goes through its `.eml` file: save it to the Desktop from Mail, then drop that file on the card. The card highlights while you drag over it, and the drag's plain text becomes the label. See [Attachments & Links](attachments-links.md#dragging-a-link-onto-a-card)
+- Click a card (or focus it and press `Enter`) to open the details modal
+- Drag a card to another column to change its status; `d`/`u` (or `>`/`<`)
+  shift the focused card one column right/left; `x` archives it (Undo toast);
+  to set a card to Closed use the **Close** button in its window, or `d`
+- The filter bar (`f`) filters by project, status, priority, scope and text
+- **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save and Close). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
+- **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `d`/`u` on the board.)
+- **Deleting a project:** pick a project, then press `g d` or click **Delete project** in the header. A dialog shows how many tasks it has and asks what to do: move them to another project (the default), or delete them too. Choosing "delete the tasks too" shows a checkbox ("I understand N tasks will be permanently deleted...") and keeps the red button disabled, labelled "Delete project and N tasks", until you tick it; switching back to "Move" clears the tick. A project with no tasks needs no choice. `Esc`, **Cancel** or a click outside closes it without changing anything. The button is hidden on "All Projects" and on `P-000 Unassigned`.
+
+### Task Details Modal
+The modal has a fixed header, a scrolling body and a pinned footer: **Save**,
+**Close** (sets Closed) and **Delete task** stay visible at the bottom while
+the fields scroll.
+
+The body is a stack of sections. **Details**, **Links**, **Attachments** and
+**PRs** collapse and start closed; **Notes** and the log/ **History** stay
+open. The section the keyboard selection is on is ringed in purple (the same
+treatment a selected form row gets), `Enter` opens it and `Esc` closes it. On a
+phone the header row is the button — 44px tall — so tap it to open or close.
+A closed header keeps a one-line summary, so status, priority, project, link
+count, file count and PR count read without opening it. The open/closed state
+is remembered per browser. See [Modal Sections](#modal-sections) for the keys.
+
+In the order they appear:
+- **Details**: Status (dropdown: Planning, Review, Waiting-On, Backlog,
+  Closed; the **Close** button sets Closed), Priority (dropdown), Project
+  (dropdown), Scope (text), Assignee (text), Title (text)
+- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Ctrl+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section
+- **Notes** (Markdown, live editor; see [Notes editor](#notes-editor))
+- The log-message row, which adds a line to the history
+- **Attachments**: the task's files plus the upload drop zone
+- **History**: the task's log, newest first
+- **PRs**: the task's PRs, shown when it has any
+
+### Notes editor
+The notes render as you type, like Obsidian's live preview. Every line shows
+rendered (headings, bold, lists, checkboxes, quotes, links, code, math, tables).
+The one line you are editing shows its raw markdown in a text box, so the
+raw text never shows on lines you are not touching.
+
+- **Edit a line:** click it (or tap it on a phone). The caret goes where you
+  clicked, mapped into the raw text. Arrow keys move between lines: `↑`/`↓` leave
+  the line from its first/last visual row (a long line that wraps moves inside
+  itself first), and `←`/`→` leave it from its start/end.
+- **New line:** `Enter`, `Shift+Enter` or `Ctrl+Shift+Enter`. Inside a list or
+  quote, `Enter` continues the marker (`- `, `1.`, `- [ ]`, `> `), and `Enter`
+  on an empty item ends the list. `Shift+Enter` is always a plain line break
+  (no marker).
+- **Join lines:** `Backspace` at the start of a line joins it to the line above;
+  `Delete` at the end pulls the line below up.
+- **Undo / redo:** `Ctrl+Z` or `Cmd+Z` undoes; `Ctrl+Shift+Z`, `Cmd+Shift+Z` or
+  `Ctrl+Y` redoes. A burst of typing is one undo step.
+- **Save:** `Ctrl+Enter` / `Cmd+Enter` saves and closes, as before. The **Save**
+  button does the same. To insert a line with a modifier, use `Shift+Enter` or
+  `Ctrl+Shift+Enter`: those never save. `Esc` leaves the text box and keeps the
+  modal open. Closing the modal without saving discards the changes.
+- **Blocks:** a fenced code block shows its lines in monospace, with the fence
+  lines still visible but muted. A `$$ ... $$` block is one unit: click any part of
+  the rendered formula to edit the whole block raw. A table row is one unit; header
+  and separator rows (`| a | b |` then `|---|---|`) are read as one table, and
+  the rows lay out in equal-width columns.
+- **Links:** a plain click on a link edits its line. `Ctrl`/`Cmd`+click opens it.
+- The rendering is the same server-side renderer as the full preview, so raw
+  HTML is dropped and unsafe link schemes are not turned into links.
+- Limitation: a selection cannot span lines in the live editor. `Ctrl+A` in the
+  notes selects only the line (or `$$` block) being edited.
+
+
+### Log Input
+- Located under Notes section
+- Text input for log messages
+- Supports markdown and math (`$F=ma$`)
+- Press `Enter` or click "Log" to submit
+- Navigate to with `j`/`k` (after `i` for insert mode)
+
+### History Section
+- Shows all log entries for the task
+- Color-coded actions:
+  - `CREATE`: Green
+  - `UPDATE`: Purple
+  - `COMMIT`: Orange
+  - `ATTACH`: Blue
+  - `LINK`: Yellow
+- Timestamp, action, and message
+- Math equations render via KaTeX
+
+## Keyboard Navigation
+
+### Modal Sections
+The task window is a set of sections. **Details** (status, priority, project, scope, assignee, title), **Links**, **Attachments** and **PRs** collapse; **Notes** and the log/history stay open. A collapsed header keeps a one-line summary (status · priority · project, link count, file count, PR count), and the open/closed state is remembered per browser.
+- `Enter`: Expand the selected section header. Inside an open Links section, `Enter` opens the selected link instead
+- `Esc`: Collapse the section the selection is in. With nothing expanded, `Esc` exits insert mode, blurs a field, or closes the task window (the existing order)
+- Click or tap a section header to toggle it
+
+### Modal Fields
+- `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
+- `k` / `ArrowUp`: Previous field
+- `i`: Insert mode (focus input)
+- `Esc`: Exit insert mode first, then collapse the section the selection is in
+- `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor))
+- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field)
+
+### Card View
+- `j` / `ArrowDown`: Next card
+- `k` / `ArrowUp`: Previous card
+- `Enter`: Open card
+- `Esc`: Close modal
+
+### Global
+- `?`: Toggle help
+- `a`: New card in the selected column. The title box opens empty, and the `a` is not typed into it
+- `f`: Toggle the filter bar. The `f` is not typed into the search box
+- `g p`: Project picker
+- `g d`: Delete the selected project (opens a confirm dialog; `Esc` cancels)
+- `x`: Archive the selected card (Undo toast for 10 seconds). It no longer closes the task
+- `/`: Command palette. The `/` is not typed into the palette input
+- `Space c c`: Copy the selected card's task key (e.g. `T-ne64`) to the clipboard, with a short toast. Space is the leader key, so press Space, `c`, then `c` within 0.8 s. Works on the board, in the list and in the task modal (normal mode, not while a field is being edited)
+
+## Live updates
+
+`lun serve` keeps an open event stream per browser tab and pushes one event
+per change:
+
+- `GET /api/events` — `text/event-stream`. Each write sends
+  `event: board` with `{"rev": n, "kind": "task"|"project"|"board", "key":
+  "T-xxxx"|null, "action": "create"|"update"|"link-add"|...}`; a keep-alive
+  comment goes out every 20 s.
+- The first event on every connection is `event: hello` with the current
+  `rev`. A tab that reconnects after missing events refetches; a tab that
+  fell behind the server's ring buffer gets `event: resync` and refetches too.
+- Writes made by *other* processes (an agent's `lun` CLI, the TUI, `sqlite3`)
+  are picked up by polling `PRAGMA data_version` once a second, so CLI work
+  shows up on the board within about a second.
+- The header's dot is green while the stream is up, amber while it reconnects
+  (the page falls back to polling every 20 s), and a card that changed columns
+  flashes once.
+
+## API Endpoints
+
+### Tasks
+- `GET /api/tasks` — List tasks
+- `GET /api/tasks/{key}` — Get task
+- `GET /api/tasks/commits` — `{task_key: newest log message}` for the whole
+  board in one query. Backs the card commit previews (one request, not one
+  per card)
+- `POST /api/tasks/{key}` — Update task
+- `POST /api/tasks/{key}/logs` — Add log entry
+- `GET /api/tasks/{key}/diffs` — Get note-edit diff history
+- `POST /api/tasks/{key}/delete` — Permanently delete a task and its history/links/attachments/PRs (`lun rm task`). Returns `{deleted, log_entries, links, attachments, prs}`; `404` if the task does not exist.
+- `POST /api/tasks/{key}/archive` — Archive task
+- `POST /api/tasks/{key}/unarchive` — Unarchive task
+
+### Projects
+- `GET /api/projects` — List projects
+- `POST /api/projects` — Create a project (`{"name": "...", "status": "active"}`)
+- `GET /api/projects/{key}` — One project, with `task_count` (archived tasks included)
+- `POST /api/projects/{key}/delete` — Delete a project. Body (optional): `{"move_to": "P-xxxx"}` or `{"cascade": true}`, plus an optional `"message"`. Returns `{"deleted", "tasks_moved", "tasks_deleted", "moved_to"}`.
+  - `409` when the project still has tasks and neither option is given, when it is `P-000`, or when `move_to` is the project itself.
+  - `404` for an unknown project or `move_to`; `400` when both options are given.
+
+### Logs
+- `GET /api/tasks/{key}/logs` — Get task logs
+- `POST /api/tasks/{key}/logs` — Add task log
+- `GET /api/projects/{key}/logs` — Get project logs (includes task logs)
+- `POST /api/projects/{key}/logs` — Add project log
+
+### Note Diffs
+- `GET /api/tasks/{key}/diffs` — Note-edit diff history (oldest first).
+  Each entry has `id`, `task_id`, `version`, `diff` (unified diff),
+  `old_text` (full previous notes), `timestamp`, `user`, `log_id` and `log_hash` (the log entry that recorded
+  the edit; `lun log <log_hash>` shows it). Log entries from `GET /api/tasks/{key}/logs` carry a `hash` too;
+  the card back shows its first 7 characters after each message.
+
+### Attachments
+- `GET /api/tasks/{key}/attachments` — List attachments
+- `POST /api/tasks/{key}/attachments` — Upload (multipart)
+
+### Links
+- `GET /api/tasks/{key}/links` — List links
+- `POST /api/tasks/{key}/links` — Add a link: `{"label": "...", "uri": "message:%3C...%3E"}`. An empty label falls back to the uri. `201` with the new link; `400` when `uri` is empty
+- `GET /api/links` — Every task link on the board, oldest first, each entry with its `task_key`. One request backs the link chip on every card
+
+### PRs
+- `GET /api/tasks/{key}/prs` — List PRs
+
+### Markdown
+- `POST /api/markdown/preview` — Render a whole markdown document (the full preview)
+- `POST /api/markdown/lines` — Render notes units for the live editor. Body: `{"items": [{"t": "<raw text>", "k": "line|code|fence|math|thead|trow|tsep"}]}` (at most 2000 items per request). Response: `{"html": ["...", ...]}`, one inner HTML fragment per item in request order. Each item is one line, or one whole `$$ ... $$` block for `k: "math"`. The web UI uses this; a `line` item is rendered with the same pipeline as the preview, so sanitizing and math are the same.
+
+## Service Worker
+
+The PWA registers a service worker that:
+- Serves the app shell (`/`, the manifest and the icon) network-first, with
+  the cache as the offline fallback. A rebuilt UI therefore reaches the
+  browser instead of being held in an old cache.
+- Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
+  `/api/markdown/preview`) network-first, falling back to the last cached
+  response when offline.
+- Names its cache `lun-v2`; a UI change bumps that name so the previous
+  cache is dropped on activation.
+
+## Theming
+
+The UI is a neutral near-black theme with one violet accent. Status hues
+drive the column and list dots; priority and scope chips get their own soft
+tints. CSS variables in `:root`:
+```css
+--bg: #0a0b0e;
+--bg-secondary: #101116;
+--bg-card: #17181d;
+--bg-tertiary: #1e1f26;
+--accent: #7c5cff;
+--accent-light: #a78bfa;
+--text: #e7e8ec;
+--text-muted: #8a8e99;
+--border: rgba(255, 255, 255, 0.08);
+--success: #34d399;
+--warning: #fbbf24;
+--danger: #f87171;
+--planning: #60a5fa;
+--in-work: #38bdf8;
+--review: #c084fc;
+--waiting-on: #fbbf24;
+--backlog: #94a3b8;
+--closed: #34d399;
+```
+
+## Installation
+
+1. Build: `make` or `cargo build --release`
+2. Run: `lun serve [BIND]`
+3. Open: `http://localhost:9120`, or `http://<tailscale-ip>:9120` from another device

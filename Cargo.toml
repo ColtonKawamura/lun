@@ -1,0 +1,16 @@
+[package]
+name = "lun"
+version = "0.1.0"
+edition = "2021"
+description = "CLI-first, markdown-formatted task and project version-control tracker backed by SQLite"
+license = "MIT"
+
+# Zero third-party dependencies: only the Rust standard library plus libraries
+# that ship with macOS (libSystem, libsqlite3). Run scripts/check-zero-deps.sh
+# to verify. Keep these sections empty.
+[dependencies]
+
+[dev-dependencies]
+
+[profile.release]
+strip = true

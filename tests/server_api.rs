@@ -1,0 +1,237 @@
+//! The board API over loopback against an in-process server on a temp board:
+//! JSON and query error texts, method and fallback behaviour, the embedded web
+//! app, and attachment upload/download with awkward filenames.
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use lun::db::Lun;
+use lun::server::serve_listener;
+
+struct Resp {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+impl Resp {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+}
+
+fn start_board(tag: &str) -> (PathBuf, SocketAddr) {
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+    let root = std::env::temp_dir().join(format!("lun-api-{tag}-{}-{nanos}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let lun = Lun::init(&root).expect("init board");
+    let data = root.join(".lun");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let _ = serve_listener(lun, data, listener);
+    });
+    (root, addr)
+}
+
+fn send(addr: SocketAddr, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8]) -> Resp {
+    let mut s = TcpStream::connect(addr).unwrap();
+    s.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: t\r\nConnection: close\r\nContent-Length: {}\r\n", body.len());
+    for (k, v) in headers {
+        req.push_str(&format!("{k}: {v}\r\n"));
+    }
+    req.push_str("\r\n");
+    s.write_all(req.as_bytes()).unwrap();
+    s.write_all(body).unwrap();
+    let mut raw = Vec::new();
+    s.read_to_end(&mut raw).unwrap();
+    let split = raw.windows(4).position(|w| w == b"\r\n\r\n").expect("head end");
+    let head = String::from_utf8_lossy(&raw[..split]).into_owned();
+    let mut lines = head.split("\r\n");
+    let status_line = lines.next().unwrap();
+    let status: u16 = status_line.split(' ').nth(1).unwrap().parse().unwrap();
+    let headers = lines
+        .filter_map(|l| l.split_once(':'))
+        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
+        .collect();
+    Resp { status, headers, body: raw[split + 4..].to_vec() }
+}
+
+fn json_post(addr: SocketAddr, path: &str, body: &str) -> Resp {
+    send(addr, "POST", path, &[("Content-Type", "application/json")], body.as_bytes())
+}
+
+fn multipart(parts: &[(&[u8], Option<&[u8]>, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (name, filename, content) in parts {
+        out.extend_from_slice(b"--XB\r\nContent-Disposition: form-data; name=\"");
+        out.extend_from_slice(name);
+        out.push(b'"');
+        if let Some(f) = filename {
+            out.extend_from_slice(b"; filename=\"");
+            out.extend_from_slice(f);
+            out.push(b'"');
+        }
+        out.extend_from_slice(b"\r\nContent-Type: application/octet-stream\r\n\r\n");
+        out.extend_from_slice(content);
+        out.extend_from_slice(b"\r\n");
+    }
+    out.extend_from_slice(b"--XB--\r\n");
+    out
+}
+
+fn static_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("static")
+}
+
+#[test]
+fn board_info_and_every_embedded_file_is_served() {
+    let (_root, addr) = start_board("static");
+    let info = send(addr, "GET", "/api/board", &[], b"");
+    assert_eq!(info.status, 200);
+    assert!(info.text().contains("\"display\":") && info.text().contains("\"root\":"));
+    assert_eq!(info.header("content-type"), Some("application/json"));
+
+    let mut seen = 0;
+    for entry in std::fs::read_dir(static_dir()).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        let want = std::fs::read(static_dir().join(&name)).unwrap();
+        let got = send(addr, "GET", &format!("/{name}"), &[], b"");
+        assert_eq!(got.status, 200, "{name}");
+        assert_eq!(got.body, want, "{name} bytes");
+        // /manifest.json has its own route (old serve_manifest): its type is fixed.
+        let want_type = if name == "manifest.json" {
+            "application/manifest+json".to_string()
+        } else {
+            lun::http::mime::for_path(&name).to_string()
+        };
+        assert_eq!(got.header("content-type"), Some(want_type.as_str()), "{name}");
+        // Only the static fallback sets CORS; the manifest route did not.
+        let want_cors = if name == "manifest.json" { None } else { Some("*") };
+        assert_eq!(got.header("access-control-allow-origin"), want_cors, "{name}");
+        seen += 1;
+    }
+    assert_eq!(seen, 6, "static/ holds six files; update server.rs WEB_FILES if this changes");
+
+    let index = std::fs::read(static_dir().join("index.html")).unwrap();
+    let root = send(addr, "GET", "/", &[], b"");
+    assert_eq!(root.body, index);
+    assert_eq!(root.header("content-type"), Some("text/html"));
+    // Unknown paths fall back to index.html, typed by the requested path.
+    let unknown = send(addr, "GET", "/nope/x.css", &[], b"");
+    assert_eq!(unknown.status, 200);
+    assert_eq!(unknown.body, index);
+    assert_eq!(unknown.header("content-type"), Some("text/css"));
+    // The fallback answers every method.
+    let posted = send(addr, "POST", "/index.html", &[], b"");
+    assert_eq!((posted.status, posted.body.len()), (200, index.len()));
+}
+
+#[test]
+fn json_body_errors_have_the_old_texts() {
+    let (_root, addr) = start_board("json");
+    let no_ct = send(addr, "POST", "/api/projects", &[], b"{\"name\":\"x\"}");
+    assert_eq!(no_ct.status, 415);
+    assert_eq!(no_ct.text(), "Expected request with `Content-Type: application/json`");
+    assert_eq!(no_ct.header("content-type"), Some("text/plain; charset=utf-8"));
+
+    let missing = json_post(addr, "/api/projects", "{}");
+    assert_eq!(missing.status, 422);
+    assert_eq!(
+        missing.text(),
+        "Failed to deserialize the JSON body into the target type: missing field `name` at line 1 column 2"
+    );
+
+    let array_trailing = json_post(addr, "/api/projects", "[\"x\",\"a\",\"b\",\"c\"]");
+    assert_eq!(array_trailing.status, 400);
+    assert_eq!(
+        array_trailing.text(),
+        "Failed to parse the request body as JSON: trailing characters at line 1 column 14"
+    );
+
+    let wrong_type = json_post(addr, "/api/projects", "{\"name\": 5}");
+    assert_eq!(wrong_type.status, 422);
+    assert_eq!(
+        wrong_type.text(),
+        "Failed to deserialize the JSON body into the target type: name: invalid type: integer `5`, expected a string at line 1 column 10"
+    );
+
+    let dup = json_post(addr, "/api/projects", "{\"name\":\"a\",\"name\":\"b\"}");
+    assert_eq!(dup.status, 422);
+    assert_eq!(dup.text(), "Failed to deserialize the JSON body into the target type: duplicate field `name` at line 1 column 18");
+
+    let created = json_post(addr, "/api/projects", "{\"name\":\"Api Project\"}");
+    assert_eq!(created.status, 201);
+    assert_eq!(created.header("content-type"), Some("application/json"));
+}
+
+#[test]
+fn query_and_routing_errors_have_the_old_texts() {
+    let (_root, addr) = start_board("query");
+    let bad = |path: &str| send(addr, "GET", path, &[], b"");
+    let r = bad("/api/tasks?archived=maybe");
+    assert_eq!(r.status, 400);
+    assert_eq!(r.text(), "Failed to deserialize query string: archived: provided string was not `true` or `false`");
+    assert_eq!(bad("/api/tasks?project_id=abc").text(), "Failed to deserialize query string: project_id: invalid digit found in string");
+    assert_eq!(bad("/api/tasks?status=a&status=b").text(), "Failed to deserialize query string: duplicate field `status`");
+    assert_eq!(bad("/api/tasks/search").text(), "Failed to deserialize query string: missing field `q`");
+    assert_eq!(bad("/api/tasks/search?q=").status, 200);
+
+    let m = send(addr, "POST", "/api/board", &[], b"");
+    assert_eq!(m.status, 405);
+    assert_eq!(m.header("allow"), Some("GET,HEAD"));
+    assert!(m.body.is_empty());
+
+    let head = send(addr, "HEAD", "/api/board", &[], b"");
+    assert_eq!(head.status, 200);
+    assert!(head.body.is_empty());
+    assert!(head.header("content-length").is_some());
+}
+
+#[test]
+fn attachment_upload_and_download_keep_awkward_names() {
+    let (root, addr) = start_board("upload");
+    let created = json_post(addr, "/api/tasks", "{\"title\":\"Upload target\"}");
+    assert_eq!(created.status, 201);
+    let text = created.text();
+    let start = text.find("\"task_key\":\"").expect("task_key") + "\"task_key\":\"".len();
+    let key: String = text[start..].chars().take_while(|c| *c != '"').collect();
+
+    let body = multipart(&[
+        (b"file", Some(b"a b.txt"), b"spaces"),
+        (b"file", Some("ünï.txt".as_bytes()), b"utf8"),
+        (b"file", Some(b"q\\\"x.txt"), b"escaped quote"),
+        (b"plain", None, b"no filename, skipped"),
+        (b"file", Some(b"\xff.bin"), b"not utf-8, skipped"),
+    ]);
+    let up = send(addr, "POST", &format!("/api/tasks/{key}/attachments"),
+        &[("Content-Type", "multipart/form-data; boundary=XB")], &body);
+    assert_eq!(up.status, 200, "{}", up.text());
+    let list = up.text();
+    assert_eq!(list.matches("\"filename\":").count(), 3, "{list}");
+
+    let dir = root.join(".lun").join("attachments");
+    let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+    names.sort();
+    assert_eq!(names, vec!["a b.txt".to_string(), "q\"x.txt".to_string(), "ünï.txt".to_string()]);
+
+    let id_start = list.find("\"id\":").unwrap() + 5;
+    let id: String = list[id_start..].chars().take_while(|c| c.is_ascii_digit()).collect();
+    let dl = send(addr, "GET", &format!("/api/attach/{id}"), &[], b"");
+    assert_eq!(dl.status, 200);
+    assert_eq!(dl.body, b"spaces");
+    assert_eq!(dl.header("content-type"), Some("text/plain"));
+
+    let wrong = send(addr, "POST", &format!("/api/tasks/{key}/attachments"),
+        &[("Content-Type", "application/json")], b"{}");
+    assert_eq!(wrong.status, 400);
+    assert_eq!(wrong.text(), "Invalid `boundary` for `multipart/form-data` request");
+    let bad_id = send(addr, "GET", "/api/attach/abc", &[], b"");
+    assert_eq!(bad_id.text(), "Invalid URL: Cannot parse `abc` to a `i64`");
+}
