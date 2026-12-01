@@ -26,7 +26,7 @@
 //! - `lun link restore <task|project> <key|title>` — restore the most recently
 //!   deleted link of that card.
 //! - `lun open-link <task|project> <key|title> <label>` — look up a link
-//!   and open it with macOS `open`.
+//!   and open it with the system opener (`open` on macOS, `xdg-open` on Linux).
 //!
 //! All data comes from `.lun/lun.db`; the markdown-like text produced here is
 //! terminal rendering only and is never stored.
@@ -491,7 +491,7 @@ Usage:
   lun link delete <task|project> <key|title> <id>   Delete a link by its id (ids: `sqlite3 -readonly .lun/lun.db \"select id,uri from links\"`)
   lun link restore <task|project> <key|title>   Restore the most recently deleted link
   lun unlink <task|project> <key|title> <label|uri> [--all]   Remove a link by label or uri (--all if several match; `lun link restore` undoes it)
-  lun open-link <task|project> <key|title> <label>   Open a link via macOS `open`
+  lun open-link <task|project> <key|title> <label>   Open a link with the system opener
   lun open-uri <uri> [--on <task|project> <key|title>]   Open any URI
   lun pr new <T-00N|title> [--from <branch>] [--to <branch>]   Open a PR
   lun pr show <PR-00N|task>   View a PR (branches, status, PR log history)
@@ -1861,9 +1861,16 @@ fn validate_open_target(target: &str) -> Result<()> {
     Ok(())
 }
 
+/// The platform's "open this URI with its default handler" command:
+/// `open` on macOS, `xdg-open` on Linux. `LUN_OPEN_BIN` overrides both.
+#[cfg(target_os = "macos")]
+const DEFAULT_OPENER: &str = "open";
+#[cfg(target_os = "linux")]
+const DEFAULT_OPENER: &str = "xdg-open";
+
 pub fn open_target(target: &str) -> Result<()> {
     validate_open_target(target)?;
-    let opener = std::env::var("LUN_OPEN_BIN").unwrap_or_else(|_| "open".to_string());
+    let opener = std::env::var("LUN_OPEN_BIN").unwrap_or_else(|_| DEFAULT_OPENER.to_string());
     let status = Command::new(&opener)
         .arg(target)
         .status()
@@ -2148,7 +2155,7 @@ pub fn resolve_link(app: &App, kind: &str, query: &str, label: &str) -> Result<S
 }
 
 /// `lun open-link <task|project> <key|title> <label>` — resolve the link and
-/// hand the URI to macOS `open`.
+/// hand the URI to the system opener.
 pub fn open_link(app: &App, kind: &str, query: &str, label: &str) -> Result<String> {
     let uri = resolve_link(app, kind, query, label)?;
     open_target(&uri)?;
@@ -2156,7 +2163,7 @@ pub fn open_link(app: &App, kind: &str, query: &str, label: &str) -> Result<Stri
 }
 
 /// `lun open-uri <uri> [--on task|project <key|title>]` — hand an arbitrary
-/// URI to macOS `open` (Phase 8: the nvim plugin's ⌘⇧L goes through this,
+/// URI to the system opener (Phase 8: the nvim plugin's ⌘⇧L goes through this,
 /// so the open path — and the optional LINK_OPENED log — live in lun, not
 /// in the plugin).
 ///

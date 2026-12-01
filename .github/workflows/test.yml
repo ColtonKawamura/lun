@@ -1,0 +1,36 @@
+name: test
+
+# Nothing runs the test suite unless this workflow does (`SPEC.md`, "Not yet
+# specified": no CI test gate). It builds and tests on both supported
+# platforms, which is also how the Linux FFI paths (termios, sockets, signals)
+# are exercised: that code is compiled out on macOS.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Linux: lun links the system libsqlite3 rather than shipping one, so the
+      # dev symlink (libsqlite3.so) has to be present to link.
+      - name: Install SQLite (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+
+      - name: Build (offline)
+        run: cargo build --release --offline
+
+      - name: Test
+        run: cargo test --offline
+
+      # The C-header check inside src/tui/tty.rs needs `cc`; both runners have it.
+      - name: Zero dependencies
+        run: scripts/check-zero-deps.sh --no-build

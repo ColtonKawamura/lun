@@ -1,4 +1,5 @@
-//! Controlling-terminal support for macOS, std plus libSystem FFI only.
+//! Controlling-terminal support for macOS and Linux, std plus the platform's
+//! own C library FFI only (`libSystem` on macOS, `libc` on Linux).
 //!
 //! What this module does:
 //! - raw mode (`cfmakeraw` on the input tty, original termios saved and
@@ -9,11 +10,19 @@
 //!   handler restores, resets the signal to its default and re-raises it);
 //! - SIGWINCH as an atomic flag that wakes the event poll.
 //!
-//! Unsafe code is limited to the FFI calls below. Each has the documented
-//! libSystem signature and is called with a pointer to a live, correctly
-//! sized value; the byte-for-byte struct layouts were checked against the C
-//! headers on this machine (struct termios is 72 bytes with c_cc at 32 and
-//! c_ispeed at 56; struct winsize is 8 bytes; struct sigaction is 16 bytes).
+//! Unsafe code is limited to the FFI calls below. Each has the documented C
+//! signature and is called with a pointer to a live, correctly sized value.
+//! The two struct layouts that differ by platform are `cfg`-gated and their
+//! sizes are asserted in the tests at the bottom of this file:
+//!
+//! | | macOS | Linux |
+//! |---|---|---|
+//! | `struct termios` | 72 bytes, `u64` flags, `c_cc[20]` | 60 bytes, `u32` flags, `c_line`, `c_cc[32]` |
+//! | signals | `sigaction` (handler, 32-bit mask, flags) = 16 bytes | `signal(2)`, no struct |
+//! | `TIOCGWINSZ` | `0x40087468` | `0x5413` |
+//!
+//! `struct winsize` (8 bytes) and `struct pollfd` (8 bytes) are the same on
+//! both.
 
 use std::cell::UnsafeCell;
 use std::fs::{File, OpenOptions};
@@ -27,7 +36,9 @@ use std::time::Duration;
 
 use super::ansi;
 
-/// `struct termios` as libSystem defines it on 64-bit macOS.
+/// `struct termios` as libSystem defines it on 64-bit macOS: four `u64`
+/// flag words, 20 control bytes, two 64-bit speeds (72 bytes).
+#[cfg(target_os = "macos")]
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(crate) struct Termios {
@@ -40,13 +51,43 @@ pub(crate) struct Termios {
     c_ospeed: u64,
 }
 
+/// `struct termios` as glibc and musl define it on 64-bit Linux: four `u32`
+/// flag words, a line byte, 32 control bytes (`NCCS`), two `u32` speeds
+/// (60 bytes). `bits/termios-struct.h`.
+#[cfg(target_os = "linux")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(crate) struct Termios {
+    c_iflag: u32,
+    c_oflag: u32,
+    c_cflag: u32,
+    c_lflag: u32,
+    c_line: u8,
+    c_cc: [u8; 32],
+    c_ispeed: u32,
+    c_ospeed: u32,
+}
+
 impl Termios {
+    #[cfg(target_os = "macos")]
     const ZERO: Termios = Termios {
         c_iflag: 0,
         c_oflag: 0,
         c_cflag: 0,
         c_lflag: 0,
         c_cc: [0; 20],
+        c_ispeed: 0,
+        c_ospeed: 0,
+    };
+
+    #[cfg(target_os = "linux")]
+    const ZERO: Termios = Termios {
+        c_iflag: 0,
+        c_oflag: 0,
+        c_cflag: 0,
+        c_lflag: 0,
+        c_line: 0,
+        c_cc: [0; 32],
         c_ispeed: 0,
         c_ospeed: 0,
     };
@@ -70,7 +111,10 @@ struct PollFd {
     revents: i16,
 }
 
-/// `struct sigaction` (macOS: handler, 32-bit mask, flags).
+/// `struct sigaction` (macOS: handler, 32-bit mask, flags). Linux's version
+/// carries a 128-byte `sigset_t` and a restorer, so on Linux this module
+/// drives the C library's simpler `signal(2)` wrapper and there is no struct.
+#[cfg(target_os = "macos")]
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct SigAction {
@@ -79,9 +123,22 @@ struct SigAction {
     flags: c_int,
 }
 
+/// What a saved signal disposition is: the old `sigaction` on macOS, the old
+/// handler address on Linux.
+#[cfg(target_os = "macos")]
+type Handler = SigAction;
+#[cfg(target_os = "linux")]
+type Handler = usize;
+
 const TCSANOW: c_int = 0;
+// TIOCGWINSZ is `_IOR('t', 104, struct winsize)`; the encoding differs
+// between the platforms (sys/ttycom.h vs asm-generic/ioctls.h).
+#[cfg(target_os = "macos")]
 const TIOCGWINSZ: c_ulong = 0x4008_7468;
+#[cfg(target_os = "linux")]
+const TIOCGWINSZ: c_ulong = 0x5413;
 const POLLIN: i16 = 0x0001;
+// Same numbers in sys/signal.h (macOS) and asm-generic/signal.h (Linux).
 const SIGHUP: c_int = 1;
 const SIGINT: c_int = 2;
 const SIGQUIT: c_int = 3;
@@ -89,10 +146,14 @@ const SIGTERM: c_int = 15;
 const SIGWINCH: c_int = 28;
 const SIG_DFL: usize = 0;
 const SIG_IGN: usize = 1;
+#[cfg(target_os = "linux")]
+const SIG_ERR: usize = usize::MAX;
 const FATAL_SIGNALS: [c_int; 4] = [SIGHUP, SIGINT, SIGQUIT, SIGTERM];
 
 mod sys {
-    use super::{c_int, c_uint, c_ulong, c_void, PollFd, SigAction, Termios, Winsize};
+    use super::{c_int, c_uint, c_ulong, c_void, PollFd, Termios, Winsize};
+    #[cfg(target_os = "macos")]
+    use super::SigAction;
 
     extern "C" {
         pub fn tcgetattr(fd: c_int, termios: *mut Termios) -> c_int;
@@ -103,9 +164,16 @@ mod sys {
         pub fn poll(fds: *mut PollFd, nfds: c_uint, timeout_ms: c_int) -> c_int;
         pub fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
         pub fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+        #[cfg(target_os = "macos")]
         pub fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
+        // Linux: the POSIX `signal(2)` wrapper (BSD semantics, returns the old
+        // handler or SIG_ERR) plus `siginterrupt` so a SIGWINCH makes `poll`
+        // return EINTR instead of restarting it.
+        #[cfg(target_os = "linux")]
+        pub fn signal(sig: c_int, handler: usize) -> usize;
+        #[cfg(target_os = "linux")]
+        pub fn siginterrupt(sig: c_int, flag: c_int) -> c_int;
         pub fn raise(sig: c_int) -> c_int;
-        pub fn __error() -> *mut c_int;
     }
 
     /// The `winsize` for `fd`, from `TIOCGWINSZ`.
@@ -140,7 +208,7 @@ static WINCH: AtomicBool = AtomicBool::new(false);
 /// `/dev/tty` opened for the process when stdin is not a terminal.
 static TTY_FILE: Mutex<Option<File>> = Mutex::new(None);
 /// Old dispositions of the signals we took over, restored on disable.
-static OLD_ACTIONS: Mutex<Vec<(c_int, SigAction)>> = Mutex::new(Vec::new());
+static OLD_ACTIONS: Mutex<Vec<(c_int, Handler)>> = Mutex::new(Vec::new());
 
 /// The file descriptor of the controlling terminal used for input, raw mode
 /// and queries: stdin when it is a terminal, else `/dev/tty`.
@@ -259,6 +327,7 @@ extern "C" fn on_winch(_sig: c_int) {
     WINCH.store(true, Ordering::SeqCst);
 }
 
+#[cfg(target_os = "macos")]
 extern "C" fn on_fatal(sig: c_int) {
     restore_terminal_now();
     let dfl = SigAction {
@@ -273,8 +342,19 @@ extern "C" fn on_fatal(sig: c_int) {
     }
 }
 
+#[cfg(target_os = "linux")]
+extern "C" fn on_fatal(sig: c_int) {
+    restore_terminal_now();
+    // SAFETY: signal and raise are async-signal-safe; SIG_DFL is a valid handler.
+    unsafe {
+        sys::signal(sig, SIG_DFL);
+        sys::raise(sig);
+    }
+}
+
 /// Installs `handler` for `sig` and returns the disposition it replaced.
-fn replace_action(sig: c_int, handler: usize) -> Option<SigAction> {
+#[cfg(target_os = "macos")]
+fn replace_action(sig: c_int, handler: usize) -> Option<Handler> {
     let new = SigAction {
         handler,
         mask: 0,
@@ -292,8 +372,23 @@ fn replace_action(sig: c_int, handler: usize) -> Option<SigAction> {
     Some(old)
 }
 
-/// The current disposition of `sig`, without changing it.
-fn query_action(sig: c_int) -> Option<SigAction> {
+#[cfg(target_os = "linux")]
+fn replace_action(sig: c_int, handler: usize) -> Option<Handler> {
+    // SAFETY: `handler` is one of this module's `extern "C" fn(c_int)` items or
+    // a handler the C library gave us back, never a Rust closure.
+    let old = unsafe { sys::signal(sig, handler) };
+    if old == SIG_ERR {
+        None
+    } else {
+        Some(old)
+    }
+}
+
+/// The current disposition of `sig`, without changing it. Linux's `signal(2)`
+/// cannot query without installing, so there it is handled inside
+/// [`replace_action`] instead.
+#[cfg(target_os = "macos")]
+fn query_action(sig: c_int) -> Option<Handler> {
     let mut old = SigAction {
         handler: SIG_DFL,
         mask: 0,
@@ -308,6 +403,7 @@ fn query_action(sig: c_int) -> Option<SigAction> {
 
 /// Installs SIGWINCH (flag only) and the fatal-signal restorers. A fatal
 /// signal that was already ignored when we started stays ignored.
+#[cfg(target_os = "macos")]
 fn install_signal_handlers() {
     let mut saved = OLD_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
     saved.clear();
@@ -326,12 +422,46 @@ fn install_signal_handlers() {
     }
 }
 
+/// Linux: same intent, through `signal(2)`. `replace_action` reports the old
+/// handler, so an already-ignored fatal signal is put back rather than saved.
+#[cfg(target_os = "linux")]
+fn install_signal_handlers() {
+    let mut saved = OLD_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
+    saved.clear();
+    if let Some(old) = replace_action(SIGWINCH, on_winch as extern "C" fn(c_int) as usize) {
+        // Let the resize interrupt `poll` instead of restarting it.
+        // SAFETY: SIGWINCH now has a handler; this only clears SA_RESTART.
+        unsafe { sys::siginterrupt(SIGWINCH, 1) };
+        saved.push((SIGWINCH, old));
+    }
+    for sig in FATAL_SIGNALS {
+        match replace_action(sig, on_fatal as extern "C" fn(c_int) as usize) {
+            Some(old) if old == SIG_IGN => {
+                // SAFETY: put the ignored disposition back; we are not taking it over.
+                unsafe { sys::signal(sig, SIG_IGN) };
+            }
+            Some(old) => saved.push((sig, old)),
+            None => {}
+        }
+    }
+}
+
 /// Puts back the dispositions `install_signal_handlers` replaced.
+#[cfg(target_os = "macos")]
 fn restore_signal_handlers() {
     let mut saved = OLD_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
     for (sig, old) in saved.drain(..) {
         // SAFETY: `old` came from sigaction, so it is a valid disposition.
         unsafe { sys::sigaction(sig, &old, std::ptr::null_mut()) };
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn restore_signal_handlers() {
+    let mut saved = OLD_ACTIONS.lock().unwrap_or_else(|p| p.into_inner());
+    for (sig, old) in saved.drain(..) {
+        // SAFETY: `old` is a handler the C library returned from `signal(2)`.
+        unsafe { sys::signal(sig, old) };
     }
 }
 
@@ -430,4 +560,76 @@ pub fn install_panic_restore() {
             previous(info);
         }));
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The sizes the FFI relies on. A wrong size here is a corrupt terminal,
+    /// so each platform states its own numbers from its C headers.
+    #[test]
+    fn struct_sizes_match_the_headers() {
+        #[cfg(target_os = "macos")]
+        assert_eq!(std::mem::size_of::<Termios>(), 72);
+        #[cfg(target_os = "macos")]
+        assert_eq!(std::mem::size_of::<SigAction>(), 16);
+        #[cfg(target_os = "linux")]
+        assert_eq!(std::mem::size_of::<Termios>(), 60);
+        assert_eq!(std::mem::size_of::<Winsize>(), 8);
+        assert_eq!(std::mem::size_of::<PollFd>(), 8);
+    }
+
+    /// Differential check against the real C headers, so the hand-written
+    /// layout above is never the only opinion. Skipped when no C compiler is
+    /// installed; the test does not need one to pass.
+    #[test]
+    fn layout_agrees_with_the_c_headers() {
+        let dir = std::env::temp_dir().join(format!("lun-tty-probe-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let c = dir.join("probe.c");
+        let exe = dir.join("probe");
+        let src = "#include <stdio.h>\n\
+                   #include <termios.h>\n\
+                   #include <sys/ioctl.h>\n\
+                   int main(void) {\n\
+                     printf(\"%zu %zu %lu\\n\", sizeof(struct termios), sizeof(struct winsize),\n\
+                            (unsigned long)TIOCGWINSZ);\n\
+                     return 0;\n\
+                   }\n";
+        if std::fs::write(&c, src).is_err() {
+            return;
+        }
+        let built = std::process::Command::new("cc")
+            .arg("-o")
+            .arg(&exe)
+            .arg(&c)
+            .output();
+        let output = match built {
+            Ok(o) if o.status.success() => match std::process::Command::new(&exe).output() {
+                Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+                _ => return,
+            },
+            // No C compiler: nothing to compare against.
+            _ => return,
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        let fields: Vec<&str> = output.split_whitespace().collect();
+        assert_eq!(fields.len(), 3, "probe output: {output}");
+        assert_eq!(
+            fields[0].parse::<usize>().unwrap(),
+            std::mem::size_of::<Termios>(),
+            "struct termios size disagrees with the C header"
+        );
+        assert_eq!(
+            fields[1].parse::<usize>().unwrap(),
+            std::mem::size_of::<Winsize>(),
+            "struct winsize size disagrees with the C header"
+        );
+        assert_eq!(
+            fields[2].parse::<c_ulong>().unwrap(),
+            TIOCGWINSZ,
+            "TIOCGWINSZ disagrees with the C header"
+        );
+    }
 }

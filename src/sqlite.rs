@@ -1,6 +1,8 @@
-//! A small SQLite binding for lun, written against the `libsqlite3` that ships
-//! with macOS (`/usr/lib/libsqlite3.dylib`). No crates; the only unsafe code is
-//! in this file and is confined to the FFI calls.
+//! A small SQLite binding for lun, written against the `libsqlite3` the system
+//! already has: `/usr/lib/libsqlite3.dylib` on macOS, `libsqlite3.so` on Linux
+//! (the `sqlite3` development package provides it; nothing is vendored and no
+//! database engine is built from source). No crates; the only unsafe code is in
+//! this file and is confined to the FFI calls.
 //!
 //! The API deliberately mirrors the subset of `rusqlite` that lun used
 //! (`Connection`, `params!`, `query_row`, `query_map`, `Transaction`,

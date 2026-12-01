@@ -9,7 +9,7 @@
 //! [`layout`], [`buffer`], [`widgets`] and [`terminal`] form a small
 //! double-buffered renderer; [`event`], [`parser`] and [`width`] handle input
 //! and character widths; `tty`, `reader`, `ansi` and `width_data` are the
-//! private platform and data layers (macOS termios and signals, escape
+//! private platform and data layers (macOS/Linux termios and signals, escape
 //! sequences, generated width tables).
 //!
 //! Views: initial screen (banner, context, board preview, hint bar),
