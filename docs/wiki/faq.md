@@ -14,7 +14,9 @@ lun is a CLI-first task and project tracker with git-style logs, GitHub-style PR
 - SQLite backend (fast, reliable)
 
 ### Is it cross-platform?
-Currently macOS only. Windows/Linux support planned.
+macOS and Linux, from one codebase with no platform-specific fork. Windows is
+not supported. Both platforms build the same source; the only differences are
+the C-library calls (terminal, signals, sockets) and the URI opener.
 
 ## CLI
 

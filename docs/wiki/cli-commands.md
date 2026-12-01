@@ -276,7 +276,7 @@ Delete one link by its numeric id. No lun command prints ids; read them with `sq
 Restore the most recently deleted link of the card (one per run, newest first).
 
 ### `lun open-link <task|project> <key|title> <label>`
-Open a link via macOS `open`.
+Open a link with the system opener (`open` on macOS, `xdg-open` on Linux).
 ```sh
 lun open-link task T-001 Design
 ```

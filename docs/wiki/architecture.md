@@ -3,7 +3,8 @@
 ## Overview
 
 lun is a Rust application with no third-party crates (standard library plus
-the libraries macOS already ships):
+the libraries the operating system already ships: `libSystem` and `libsqlite3`
+on macOS, `libc` and `libsqlite3` on Linux):
 - CLI interface (hand-written argument parsing in `src/cli.rs`)
 - SQLite database (system `libsqlite3` through `src/sqlite.rs`)
 - Web server (std `TcpListener`, `src/http.rs` and `src/server.rs`)

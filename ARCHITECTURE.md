@@ -6,6 +6,7 @@ Where the code is and what each part owns. Why it is that way is in [DECISIONS.m
 
 - One Rust crate, `lun`, with a library (`src/lib.rs`) and a binary (`src/main.rs`). `[dependencies]` is empty (`Cargo.toml:8-11`).
 - Storage: one SQLite file per board, `.lun/lun.db`, opened in WAL mode with a 5000 ms busy timeout (`src/db.rs:419-428`). SQLite is the system `libsqlite3`, called through FFI in `src/sqlite.rs`.
+- Platforms: macOS and Linux from the same tree, with `cfg(target_os)` only where the C library differs (see **Platform layer** below). Windows is not supported.
 - Three front ends over that one file: the CLI, the web board served by `lun serve`, and the TUI.
 
 ## File map
@@ -18,12 +19,12 @@ Entry and CLI
 
 Data
 - `src/db.rs`: schema, migrations (`CURRENT_VERSION` = 12, line 16), and every data-access method on `Lun`. Each write logs its change here.
-- `src/sqlite.rs`: the FFI binding. Its header says the only unsafe code is in this file.
+- `src/sqlite.rs`: the FFI binding to the system `libsqlite3` (`#[link(name = "sqlite3")]`; `libsqlite3.dylib` on macOS, `libsqlite3.so` on Linux, so Linux builds need the `sqlite3` development package).
 - `src/json.rs`, `src/sha256.rs`, `src/textdiff.rs`: JSON values and writers, SHA-256 for the log hash chain, and the line diff behind note history.
 
 Web server
 - `src/server.rs`: route table (lines 183-216), JSON API handlers, server-sent events at `/api/events`, the `data_version` watch thread (line 253), and the embedded web files (lines 23-30).
-- `src/http.rs` with `src/http/`: std-only HTTP/1.1. `socket.rs` (listener), `json_in.rs` (request bodies), `multipart.rs` (uploads), `mime.rs` and `mime_table.rs` (media types; the table is generated).
+- `src/http.rs` with `src/http/`: std-only HTTP/1.1. `socket.rs` (listener: `SO_REUSEADDR` + backlog set by hand, because std's `bind` sets neither), `json_in.rs` (request bodies), `multipart.rs` (uploads), `mime.rs` and `mime_table.rs` (media types; the table is generated).
 - `src/markdown.rs` with `src/markdown/`: markdown to HTML for the web. `block.rs` and `inline.rs` (parsers), `render.rs` (HTML output), `scan.rs` (byte scanners), `url.rs` (URL policy), and the `entities.rs`, `casefold.rs`, `puncttable.rs` data tables.
 
 TUI
@@ -31,17 +32,39 @@ TUI
 - `src/tui/app.rs`: TUI state: views, palette, modes, notes draft.
 - `src/tui/data.rs`: snapshot of DB state, loaded once per view switch.
 - `src/tui/render.rs`: paints one frame into a buffer. No IO (its header says so).
-- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, input parser, termios, display width, colors).
+- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore.
 
 Other
 - `static/`: the web app (`index.html`, `sw.js`, `manifest.json`, icons), compiled into the binary.
 - `site/`: the public page. Plain HTML/CSS/JS with no build step; its demos (the hero terminal, the board, the agent-queue animation) are scripted animations of real CLI output, not recorded video. Deployed to GitHub Pages by `.github/workflows/pages.yml`; not part of the binary.
 - `lua/lun/init.lua`: nvim plugin (`:Lun`; the link-open key opens the link under the cursor).
 - `completions/_lun`, `completions/lun.bash`: shell completion. Both call the hidden `lun complete`.
-- `scripts/check-zero-deps.sh`: the zero-dependency check. `scripts/serve-wrapper.sh` and `scripts/com.lun.serve.plist`: a launchd wrapper for `lun serve`; they hard-code one host's address.
+- `scripts/check-zero-deps.sh`: the zero-dependency check (`otool -L` on macOS, `ldd` on Linux). `scripts/serve-wrapper.sh` and `scripts/com.lun.serve.plist`: a launchd wrapper for `lun serve` (macOS; on Linux use a systemd user unit).
 - `tests/`: 29 integration test files, one per phase or feature. `tests/fixtures/markdown/` holds the CommonMark oracle.
+- `.github/workflows/test.yml`: the test gate - `cargo test --offline` and the zero-dependency check on `ubuntu-latest` and `macos-latest`. `.github/workflows/pages.yml` deploys `site/`.
 - `docs/`: `wiki/` (user docs), `schema.md`, `tui.md`, `nvim.md`, and the older `architecture.md`, `plan.md`, `phase2-brief.md`.
 - `Makefile`, `Cargo.toml`, `Cargo.lock`, `LICENSE` (MIT), `.gitignore`.
+
+## Platform layer
+
+Two platforms, one tree. Everything that is not the C library is portable Rust;
+the OS-specific code lives in four files and nowhere else.
+
+| Concern | File | macOS | Linux |
+|---|---|---|---|
+| Terminal: raw mode, window size | `src/tui/tty.rs` | `struct termios` 72 bytes (`u64` flags, `c_cc[20]`, `u64` speeds); `TIOCGWINSZ` `0x40087468` | `struct termios` 60 bytes (`u32` flags, `c_line`, `c_cc[32]`, `u32` speeds); `TIOCGWINSZ` `0x5413` |
+| Signals: restore-on-exit, SIGWINCH | `src/tui/tty.rs` | `sigaction` (16-byte struct: handler, 32-bit mask, flags) | `signal(2)` plus `siginterrupt(SIGWINCH, 1)`, so there is no `sigset_t` layout to get wrong |
+| Listening socket | `src/http/socket.rs` | `AF_INET6` 30, `SOL_SOCKET` `0xffff`, `SO_REUSEADDR` 4, `sockaddr_in`/`sockaddr_in6` with a leading length byte | `AF_INET6` 10, `SOL_SOCKET` 1, `SO_REUSEADDR` 2, no length byte |
+| URI and file opener | `src/cli.rs` (`DEFAULT_OPENER`) | `open` | `xdg-open` |
+| SQLite engine | `src/sqlite.rs` | `/usr/lib/libsqlite3.dylib` | `libsqlite3.so`, from the `sqlite3` development package |
+
+Rules this layer keeps:
+
+- **`cfg(target_os)` only, never a fork.** One source tree, one test suite, one binary layout. The other platform's branches are compiled out, so a Linux-only change cannot be checked by running the suite on macOS: `.github/workflows/test.yml` builds and tests both.
+- **Layouts are asserted, and compared with the real headers.** `src/tui/tty.rs` tests assert `size_of::<Termios>()` (72 on macOS, 60 on Linux) and compile a small C program to compare `sizeof(struct termios)`, `sizeof(struct winsize)` and `TIOCGWINSZ` against the Rust side, skipping only when no `cc` exists. `src/http/socket.rs` asserts its two `sockaddr` sizes (16 and 28).
+- **A wrong layout is a corrupt terminal, not a compile error.** That is why the terminal path gets the differential test and the socket path the size assert.
+- **`LUN_OPEN_BIN` overrides the opener** on both platforms, so a headless box can point it at anything.
+- **No dependency comes with a platform.** The FFI goes to the C library the OS already ships: no platform crate, no bindgen, no vendored C, nothing built at install time (decision 57).
 
 ## Data flow
 
@@ -67,12 +90,13 @@ No front end keeps its own copy of the data between commands. The TUI and the we
 
 1. `make` runs `cargo build --release` and produces `target/release/lun`. The release profile sets `strip = true` (`Cargo.toml:15-16`). `cargo build` gives a debug build.
 2. No build script, no code generation at build time, no crates to fetch. The web files are embedded with `include_bytes!` (`src/server.rs:24-29`).
-3. `make test` runs `cargo test` (`Makefile:23-24`). No workflow runs it.
+3. `make test` runs `cargo test` (`Makefile:23-24`). `.github/workflows/test.yml` runs it, plus the zero-dependency check, on `ubuntu-latest` and `macos-latest` for every push and pull request.
 4. `make install` unlinks the old binary, then copies the new one to `$(PREFIX)/bin` (`Makefile:26-32`).
-5. `scripts/check-zero-deps.sh` checks `Cargo.toml`, `Cargo.lock` and the release binary's linked libraries (`otool -L`).
+5. `scripts/check-zero-deps.sh` checks `Cargo.toml`, `Cargo.lock` and the release binary's linked libraries: `otool -L` on macOS, `ldd` on Linux. Everything the OS ships is allowed (`/usr/lib`, `/System/Library`; `/lib`, `/lib64`, `/usr/lib64`); anything else fails the check.
 6. `.github/workflows/pages.yml` uploads `site/` to GitHub Pages on a push to `main` that changes `site/` or the workflow.
+7. Linux needs the `sqlite3` development package to link (`sudo apt-get install -y libsqlite3-dev`; it supplies the `libsqlite3.so` symlink). Runtime only needs `libsqlite3.so.0`, which ordinary distributions and the CI image already have.
 
-Verified in this session: `cargo check --offline` passed, and `cargo test --offline` passed (445 tests, 0 failed, 31 result blocks), both on a `git archive` copy of 5e4092e in the scratch directory. UNVERIFIED: the `make` targets, `make install`, the Pages workflow, and a fresh release link. The zero-deps script ran with `--no-build` against an existing, untracked `target/release/lun`, so it checked that binary, not a new build.
+Verified on the Linux-port branch: `cargo test` passed on macOS (451 tests, 0 failed, including the new C-header and socket-layout tests), and `scripts/check-zero-deps.sh --no-build` passed against a release binary linking only `/usr/lib/libsqlite3.dylib` and `/usr/lib/libSystem.B.dylib`. The Linux build and suite are verified by `.github/workflows/test.yml` on `ubuntu-latest`, not on this machine. UNVERIFIED: `make install`, the Pages workflow, and a fresh release link.
 
 ## Rules the code keeps
 
@@ -80,7 +104,8 @@ Verified in this session: `cargo check --offline` passed, and `cargo test --offl
 - **Every state change writes a log row.** Note edits also write the diff, in the same transaction (`docs/schema.md:132-135`; commit 55fd3cc).
 - **One formatter, two surfaces.** CLI and TUI share the history renderers in `cli.rs` (commit f08ca9f).
 - **Exact-match resolution.** Unknown or ambiguous targets fail. Exit 2 for usage and resolution errors, 1 for DB and IO errors (`src/cli.rs:34-40`).
-- **No crates.** Helpers a normal project would take from crates.io are in-tree (`README.md:164-174`).
+- **No crates, on either platform.** Helpers a normal project would take from crates.io are in-tree (`README.md:164-174`), and the platform layer uses the C library the OS ships rather than a platform crate (decision 57).
+- **No network at runtime.** Nothing in `src/` opens an outbound connection: `lun serve` only listens, and the only processes lun spawns are the opener, `git` and `tput` (`SPEC.md` R24).
 - **Numbered migrations; a newer database is refused** (`docs/schema.md:20-24`, `src/db.rs:958-961`).
 - **Board discovery never reaches `$HOME` or above** (`src/root.rs:6-7`).
 - **Git is best-effort.** `pr merge` never rolls back the logical merge (commit e564bf0).

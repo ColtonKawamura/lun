@@ -2,12 +2,24 @@
 
 ## Prerequisites
 
-- macOS (tested on 12+)
+- macOS (tested on 12+) or Linux (x86_64 or aarch64, glibc or musl)
 - Rust 1.70+ to compile it (or use `make`)
+- On Linux only: a C compiler and the SQLite development package, because lun
+  links the system engine instead of shipping one.
+
+```sh
+sudo apt-get install -y build-essential libsqlite3-dev   # Debian / Ubuntu
+sudo dnf install gcc sqlite-devel                        # Fedora
+sudo pacman -S base-devel sqlite                         # Arch
+```
+
+macOS needs neither: `libsqlite3` and the C library are part of the system.
 
 That is the whole list. lun has no third-party crates: `Cargo.toml` has an empty
-`[dependencies]` and `Cargo.lock` lists only `lun`, so building fetches nothing.
-SQLite is not bundled; lun calls the `libsqlite3` that ships with macOS.
+`[dependencies]` and `Cargo.lock` lists only `lun`, so building fetches nothing
+and running it needs no network. SQLite is not bundled and no engine is built
+from source: lun links the `libsqlite3` the system already has
+(`/usr/lib/libsqlite3.dylib` on macOS, `libsqlite3.so` on Linux).
 
 - Tailscale (optional, for remote access to `lun serve`)
 
@@ -90,6 +102,42 @@ cd ~/personal-board && lun serve "$(tailscale ip -4):9121"    # work board stays
 Each board's web page shows its directory next to the logo (`~/repos/`,
 `~/personal-board/`) so the two are easy to tell apart.
 
+## Platforms
+
+The same source builds on macOS and Linux; there is one binary and one test
+suite per platform, not a fork. Only the C-library calls differ (terminal,
+signals, sockets) plus the command used to open a link:
+
+| | macOS | Linux |
+|---|---|---|
+| Open a link or file | `open` | `xdg-open` |
+| Run `lun serve` at login | LaunchAgent (see `scripts/com.lun.serve.plist`) | systemd user unit (below) |
+| SQLite | in the system | `sqlite3` dev package to build, `libsqlite3.so.0` to run |
+
+Override the opener on either platform with `LUN_OPEN_BIN` (for example
+`LUN_OPEN_BIN=xdg-open` on a headless box, or a stub for tests).
+
+### Keep a board running on Linux (systemd user unit)
+
+```ini
+# ~/.config/systemd/user/lun-serve.service
+[Unit]
+Description=lun web board
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/lun serve 127.0.0.1:9120
+WorkingDirectory=%h/repos
+
+[Install]
+WantedBy=default.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now lun-serve
+```
+
 ## Uninstall
 
 ```sh
@@ -104,6 +152,10 @@ rustup update
 cargo clean
 make
 ```
+
+On Linux, `cannot find -lsqlite3` means the SQLite development package is
+missing: install it (`sudo apt-get install -y libsqlite3-dev`) and rebuild.
+Nothing else is fetched at build time.
 
 ### Server won't start
 ```sh

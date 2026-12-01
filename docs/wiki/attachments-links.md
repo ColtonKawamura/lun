@@ -32,7 +32,7 @@ $ lun attach ls task T-001
 lun attach open <task|project> <key|title> <filename|id>
 ```
 
-Opens with macOS default app.
+Opens with the system default app.
 
 ```sh
 lun attach open task T-001 screenshot.png
@@ -165,7 +165,7 @@ Restores the most recently deleted link of the card (one per run, newest first).
 lun open-link <task|project> <key|title> <label>
 ```
 
-Opens with macOS `open`.
+Opens with the system opener.
 
 ```sh
 lun open-link task T-001 Design

@@ -209,6 +209,7 @@ Sources: `README.md`, the `docs/` files, code comments and headers, and commit m
 48. **lun targets macOS.** It uses `open`, Mac linking and attachments, and the system libsqlite3 and libSystem.
     - Why: The README describes lun as "a zero-dependency, CLI-first, markdown-formatted task and project version-control tracker for macOS". The reason for macOS only: reason not recorded.
     - Source: `README.md:1-3`; `docs/architecture.md:50-53`
+    - **Superseded by #57** (Linux added, 2026-12-01).
 
 49. **The work was split into ten phases, all of them now implemented.** The plan is `docs/plan.md`.
     - Why: reason not recorded. The commit that captured the plan says it is "from the lun spec".
@@ -221,6 +222,7 @@ Sources: `README.md`, the `docs/` files, code comments and headers, and commit m
 51. **Tests are integration files, one per phase or feature.** No file was added for phase 7 because "the `tests/` directory is user-owned" (1062b3a). Later phases did add test files. No workflow runs the tests.
     - Why: the quoted reason above, for phase 7 only. Why no CI runs them: reason not recorded.
     - Source: `Makefile:23-24`; commits 1062b3a, c1d8970; `.github/workflows/` (holds only `pages.yml`)
+    - **Superseded in part by #58**: the test workflow now runs the suite on both platforms.
 
 52. **The site's agent-queue demo is a scripted animation in the page, not a recorded video or GIF.** `#agents` in `site/index.html` shows one queued card being parked, watched and woken while `site/script.js` types the commands.
     - Why: the site stays plain files with no build step, so there is no binary asset to regenerate every time the CLI output changes and nothing to re-encode; the transcript is text, so it stays crisp at every width, is selectable and is copied verbatim from a real session on a scratch board. A recording would also invite the impression that lun watches the board itself, which decision 27 forbids: the animation shows the poll loop as the agent's own.
@@ -241,3 +243,17 @@ Sources: `README.md`, the `docs/` files, code comments and headers, and commit m
 56. **The repository history starts fresh; the old history was retired, not rewritten.** The code at HEAD was copied into a new git repository with a single initial commit and published as `ColtonKawamura/lun`; the previous repository (190 commits, 21 PRs, 18 branches) was made private, renamed `lun-old-history` and is pending deletion.
     - Why: the old commits carried personal identifiers that a rewrite could not reliably remove (the maintainer's Tailscale address in file content, his MagicDNS author email in 8 commits) because GitHub keeps force-pushed objects reachable by SHA, and the history held no information the working tree needs. A fresh history is a complete erase in one step; the maintainer did not want the old commits, branches or PRs preserved.
     - Source: this commit; Colton's request 2026-11-30 ("copy all the code to another folder ... push to a new GitHub repository and then delete the old repository").
+
+57. **lun targets macOS and Linux from one codebase, still with zero crates and no network use.** The `cfg(target_os)` surface is four places: termios, signals, sockets, and the URI opener. SQLite stays the system library on both.
+    - Why: "Make it happen ... A also it absolutely must meet the design specifications to be 100% zero dependencies and work 100% local if needed." (Colton, 2026-12-01, after the portability assessment that measured the port at ~100 `cfg`-gated lines out of 27.7k). Zero dependencies is kept as: no crates, no vendored source, no download at build time, nothing compiled from C. 100% local is kept as: no runtime network call of any kind (`SPEC.md` R24).
+    - What differs by platform, and why each way:
+        - **termios**: macOS is `u64` flags, `c_cc[20]`, `u64` speeds (72 bytes); Linux is `u32` flags, `c_line`, `c_cc[32]`, `u32` speeds (60 bytes). Both layouts are `cfg`-gated and their sizes are asserted in `src/tui/tty.rs` tests.
+        - **signals**: macOS keeps `sigaction` (16-byte struct: handler, 32-bit mask, flags). Linux uses `signal(2)` instead, because Linux's `struct sigaction` carries a 128-byte `sigset_t` and a restorer; `siginterrupt(SIGWINCH, 1)` keeps a resize interrupting `poll` rather than restarting it.
+        - **sockets**: Linux has no `sin_len` byte, `AF_INET6` is 10 (not 30), `SOL_SOCKET` 1 (not `0xffff`), `SO_REUSEADDR` 2 (not 4). `SO_REUSEADDR` is still set by hand because std's bind sets it on neither platform.
+        - **SQLite**: still `#[link(name = "sqlite3")]` against the system engine; on Linux the `sqlite3` development package supplies the `libsqlite3.so` symlink (runtime only needs `libsqlite3.so.0`). Rejected: `dlopen` (a 40-function dispatch table for no user-visible gain), vendoring the amalgamation, and any crate - all three break R4.
+        - **opener**: `open` on macOS, `xdg-open` on Linux; `LUN_OPEN_BIN` overrides both.
+    - Source: `src/tui/tty.rs`, `src/http/socket.rs`, `src/cli.rs`, `scripts/check-zero-deps.sh`; `SPEC.md` R24, R25; Colton 2026-12-01.
+
+58. **A GitHub Actions workflow runs the suite on `ubuntu-latest` and `macos-latest`.** `.github/workflows/test.yml` builds offline, runs `cargo test --offline`, and runs `scripts/check-zero-deps.sh --no-build` on both.
+    - Why: the Linux FFI code is compiled out on the macOS machine the work is done on, so nothing local can prove it compiles or runs; CI is the only real verification of the port. Both platforms, because a Linux-only job would let a macOS regression through, and this is also the CI test gate `SPEC.md` listed as missing (decision 51's "No workflow runs the tests" no longer holds).
+    - Source: `.github/workflows/test.yml`; `SPEC.md` "Done means" and "Not yet specified"; Colton 2026-12-01.

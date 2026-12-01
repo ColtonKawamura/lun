@@ -8,7 +8,7 @@ What lun must do and what it is not for. Drafted from claims the repo already ma
 
 ## Purpose
 
-lun is a CLI-first, markdown-formatted task and project tracker for macOS. Agents drive it with plain shell commands, and every change is a commit-style log entry. The same SQLite database backs a web board and a full-screen TUI, so the person sees and edits what the agents wrote. [README.md:3-18]
+lun is a CLI-first, markdown-formatted task and project tracker for macOS and Linux. Agents drive it with plain shell commands, and every change is a commit-style log entry. The same SQLite database backs a web board and a full-screen TUI, so the person sees and edits what the agents wrote. [README.md:3-18]
 
 ## Requirements
 
@@ -17,7 +17,7 @@ lun is a CLI-first, markdown-formatted task and project tracker for macOS. Agent
 | R1 | Every operation is a plain command with plain-text output, so an agent or script can file, move and annotate tasks with shell calls. | README.md:7-11; docs/wiki/agents.md:3-7 | tests/phase14_agent.rs |
 | R2 | Every state change writes a `logs` row with a commit-style message (log-on-write). | docs/schema.md:132-135; commit 958ad29 | tests/phase2.rs |
 | R3 | The canonical store is SQLite at `.lun/lun.db`. Rendered markdown is never stored as data. | README.md:25-27; docs/architecture.md:24-26 | tests/phase2.rs covers the DB layer; no test checks the "never stored" part (UNVERIFIED) |
-| R4 | No third-party crates. `Cargo.lock` lists only `lun`. The binary links only `/usr/lib/libsqlite3.dylib` and `libSystem`. | README.md:20-23, 152-163; Cargo.toml:8-10 | scripts/check-zero-deps.sh. Run this session with `--no-build` against an existing, untracked `target/release/lun`: passed. `cargo check --offline` passed at 5e4092e in a scratch copy. |
+| R4 | No third-party crates. `Cargo.toml` declares no dependencies, `Cargo.lock` lists only `lun`, and a build fetches nothing. The binary links only the C library and SQLite engine the OS already has: `libsqlite3` and `libSystem` on macOS, `libsqlite3.so` and `libc` on Linux. Nothing is vendored, and no dependency is compiled from source. | README.md:20-23, 152-190; Cargo.toml:8-14; maintainer instruction 2026-12-01 | scripts/check-zero-deps.sh (`otool -L` on macOS, `ldd` on Linux), run in CI on both platforms. `cargo test`: 451 tests, 0 failed on macOS at the Linux-port commit. |
 | R5 | The board is the nearest `.lun/lun.db` at or above the working directory, and the search never goes at or above `$HOME`. `lun init` creates a board only in the current directory. `lun serve` never creates one. | src/root.rs:3-10; src/main.rs:171-172; docs/wiki/agents.md:19-34 | tests/root_discovery.rs |
 | R6 | Six task statuses in board order: `planning`, `in-work`, `review`, `waiting-on`, `backlog`, `closed`. New tasks start in `planning`. The older names are accepted as input. | README.md:31-47; src/db.rs:27-31; docs/schema.md:97-99 | tests/in_work_status.rs, tests/phase13_stages.rs |
 | R7 | New projects, tasks and PRs get a 4-character random suffix from the alphabet in `src/db.rs:1878`, checked for collisions. Existing sequential keys are kept. | commit e2b9f69; src/db.rs:1878, 1901 | tests that capture generated keys (named in commit e2b9f69) |
@@ -37,13 +37,15 @@ lun is a CLI-first, markdown-formatted task and project tracker for macOS. Agent
 | R21 | `make` builds `target/release/lun`. `make test` runs `cargo test`. `make install` copies the binary to `$(PREFIX)/bin`, default `~/.local/bin`. | Makefile:1-32; README.md:73-80, 142-150 | none in the repo. Makefile targets were not run (UNVERIFIED). |
 | R22 | The release binary is stripped. | Cargo.toml:15-16; README.md:149-150 | not checked (UNVERIFIED) |
 | R23 | lun has no watcher or notification feature. A card's status change does not run commands or POST to URLs. | commit 5e4092e | none. Checked by reading `src/` at 5e4092e: the only "watch" is the `data_version` poll in `src/server.rs:249-254`. |
+| R24 | **100% local.** lun never contacts a network service, has no telemetry, no login, no sync and no account. Every surface works with no internet connection: the CLI, the TUI, and `lun serve` on its default `127.0.0.1:9120` bind. A board is one SQLite file on the person's disk. | README.md:20-27, 176-190; maintainer instruction 2026-12-01 | by inspection of `src/` (no HTTP client, no DNS lookup, no outbound socket anywhere in the tree); the test workflow runs the whole suite with no network access beyond the checkout. |
+| R25 | **Zero-dependency on both platforms means one codebase, not two.** macOS and Linux build the same `src/` with `cfg(target_os)`, not a fork, a vendored engine, or a conditional crate. The platform differences are limited to the C-library FFI (termios, signals, sockets, SQLite linking) and the URI opener. | ARCHITECTURE.md "Platform layer"; maintainer instruction 2026-12-01 | `.github/workflows/test.yml` builds and tests both; the FFI layouts are checked against the real C headers by `src/tui/tty.rs` tests. |
 
 ## Not goals
 
 From the repo. None of these is promised.
 
 - Multi-user use, authentication, cloud sync, or a mobile app. The wiki lists them as "Future" and says there is no authentication for local use. [docs/wiki/architecture.md:95-99, 107-113]
-- Platforms other than macOS. [README.md:1-3; docs/architecture.md:50-53]
+- Platforms other than macOS and Linux. Windows is not supported, and nothing in the tree targets it. [README.md:1-3; DECISIONS.md #50]
 - Requiring git. lun does not need git; git is an optional extra. [README.md:181-184; docs/architecture.md:30-36]
 - Keeping tasks, projects, attachments or logs as plain-text files. [README.md:25-27]
 - Running commands or posting to URLs when a card changes. [commit 5e4092e]
@@ -54,16 +56,17 @@ From the repo. None of these is promised.
 
 A change is done when:
 
-1. `make test` (`cargo test`) passes.
+1. `make test` (`cargo test`) passes on macOS and on Linux — the `test` workflow (`.github/workflows/test.yml`, ubuntu-latest and macos-latest) is green.
 2. `scripts/check-zero-deps.sh` passes.
 3. `DECISIONS.md` carries any new decision with its reason and source, and `ARCHITECTURE.md` still matches `src/`.
 4. Any doc line the change makes stale is fixed, or is added to "Docs that disagree with the code" in `ARCHITECTURE.md`.
 
 ## Not yet specified
 
-- A CI test gate. `.github/workflows/` holds only `pages.yml`, which deploys `site/`. Nothing runs `cargo test` on a push or pull request.
+- A CI test gate is now `.github/workflows/test.yml` (ubuntu-latest and macos-latest, `cargo test --offline` plus the zero-dependency check). Whether it must also gate merges to `main` is not decided.
 - A minimum Rust version. `docs/wiki/installation.md:6` says "Rust 1.70+", and `Cargo.toml` has no `rust-version`. The claim is UNVERIFIED.
-- Supported macOS versions. `docs/wiki/installation.md:5` says "tested on 12+"; no requirement is stated.
+- Supported macOS versions. `docs/wiki/installation.md:5` says "tested on 12+"; no requirement is stated. Which Linux distributions are supported is also unstated: the FFI assumes glibc or musl on x86_64/aarch64, and CI only proves Ubuntu.
+- Whether `lun serve` should be reachable off-localhost by default. It binds `127.0.0.1:9120` and the maintainer's boards pass a Tailscale address explicitly.
 - Any performance target or size limit. Commit 4a65428 says some reads were slow and indexed them, but gives no numbers.
 - Authentication or network exposure for `lun serve`. The default bind is a fixed private address; the docs say "Bind to specific IP" and "No authentication (local use)".
 - Whether the one-second poll is a requirement or a tuning value.

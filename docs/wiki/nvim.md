@@ -67,7 +67,7 @@ require('lun').setup({
 
 ### Link Opening
 - `⌘⇧L` opens task links
-- Uses macOS `open`
+- Uses the system opener (`open` on macOS, `xdg-open` on Linux)
 - Works in TUI and normal mode
 
 ## Tips

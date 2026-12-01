@@ -1,6 +1,6 @@
 # lun — Documentation Wiki
 
-> CLI-first, markdown-formatted task and project version-control tracker for macOS,
+> CLI-first, markdown-formatted task and project version-control tracker for macOS and Linux,
 > mixing git-style commits/logs, GitHub-style PRs/merges/issues, and kanban boards.
 >
 > Agents drive it from the CLI and look up just the history they need; the

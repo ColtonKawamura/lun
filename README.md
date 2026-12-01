@@ -1,8 +1,8 @@
 # lun
 
 A zero-dependency, CLI-first, markdown-formatted task and project version-control
-tracker for macOS, mixing git-style commits/logs, GitHub-style PRs/merges/issues,
-and kanban boards.
+tracker for macOS and Linux, mixing git-style commits/logs, GitHub-style
+PRs/merges/issues, and kanban boards.
 
 lun is built for two kinds of users at once:
 
@@ -17,10 +17,11 @@ lun is built for two kinds of users at once:
   PWA (`lun serve`) and a full-screen TUI, so the human sees and edits exactly
   what the agents wrote.
 
-**Nothing to download but this repo.** lun is Rust source plus the libraries
-macOS already ships: `Cargo.toml` has no dependencies, `Cargo.lock` lists one
-package, there is no vendored SQLite and no runtime service. A clean
-`cargo build --offline` fetches nothing. See [Zero dependencies](#zero-dependencies).
+**Nothing to download but this repo.** lun is Rust source plus the libraries the
+operating system already ships: `Cargo.toml` has no dependencies, `Cargo.lock`
+lists one package, there is no vendored SQLite, no runtime service and no network
+call at run time. A clean `cargo build --offline` fetches nothing. See
+[Zero dependencies](#zero-dependencies).
 
 The canonical store is a SQLite database (`.lun/lun.db`) — tasks, projects,
 attachments, and commit logs are never plain-text files. Markdown-style output
@@ -54,7 +55,7 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
 - Task workflows (`task ls|edit|complete|reopen|archive|unarchive`) and project/task attachments
 - Permanent deletion of projects and tasks (`rm proj`, `rm task`) from the CLI, the TUI command line, and the web UI (`g d`, Delete task); `x` archives a card
 - Web UI notes render live, Obsidian-style: every line shows rendered, and only the line you click into shows raw markdown (`Enter`/`Shift+Enter` for a new line, `Ctrl+Enter` saves)
-- Mac linking & attachments (`attach`, `link`, `unlink`, `open-link`, `open-uri`)
+- Links & attachments (`attach`, `link`, `unlink`, `open-link`, `open-uri`)
 - Web board links you can drag: drop a URL onto a card, or drop a Mail message's `.eml` file (save it to the Desktop from Mail first) onto a card or into a task's Links section; the card then shows a chip that opens it — Mail on macOS and iOS, a tab for `http(s)`
 - Full-screen TUI (purple theme): `/` command palette, board/status/project
   views, task detail with vim-style keys, in-TUI logs, `/new-task`,
@@ -149,16 +150,21 @@ make uninstall            # remove it
 Point `PREFIX` elsewhere (`make install PREFIX=/usr/local`). The release
 binary is stripped. A future Homebrew tap is on the roadmap.
 
+On Linux, install the SQLite development package first (`sudo apt-get install -y
+libsqlite3-dev`, `sudo dnf install sqlite-devel`, `sudo pacman -S sqlite`): lun
+links the system engine rather than shipping one. Nothing else is needed beyond
+`cc` and a Rust toolchain.
+
 ## Zero dependencies
 
 lun is only Rust source. The only things it needs besides this repository are a
-Rust toolchain to compile it and macOS to run it:
+Rust toolchain to compile it and macOS or Linux to run it:
 
 | | |
 |---|---|
 | `[dependencies]` | empty — no crates |
 | `Cargo.lock` | one package: `lun` |
-| Binary links | `/usr/lib/libsqlite3.dylib` and `/usr/lib/libSystem.dylib` |
+| Binary links | macOS: `/usr/lib/libsqlite3.dylib` and `/usr/lib/libSystem.dylib`. Linux: `libsqlite3.so.0` and `libc` |
 | Build fetches | nothing (`cargo build --release --offline` works in an empty target dir, and reproduces the same binary) |
 
 `src/` holds the pieces a normal Rust project would pull from crates.io:
@@ -175,13 +181,14 @@ Rust toolchain to compile it and macOS to run it:
 
 Two consequences worth knowing:
 
-- The database is plain SQLite through macOS's own engine, so `sqlite3
-  .lun/lun.db` inspects it and `sqlite3 .lun/lun.db ".backup copy.db"` backs it
-  up, with no lun involved.
+- The database is plain SQLite through the operating system's own engine, so
+  `sqlite3 .lun/lun.db` inspects it and `sqlite3 .lun/lun.db ".backup copy.db"`
+  backs it up, with no lun involved.
 - Three external commands are used only for optional extras and are never
   required for normal use: `git` (the `lun pr merge` glue inside a git repo),
-  `tput` (a fallback for terminal size if the system call fails) and `open`
-  (opening a link or file; override with `LUN_OPEN_BIN`).
+  `tput` (a fallback for terminal size if the system call fails) and the
+  platform opener, `open` on macOS or `xdg-open` on Linux (opening a link or
+  file; override with `LUN_OPEN_BIN`).
 
 Verify the claim at any time:
 
@@ -256,7 +263,7 @@ bind 'TAB:menu-complete'
 
 Add this repo to your runtimepath; the plugin in `lua/lun/init.lua` gives you
 `:Lun` (launch the TUI) and `⌘⇧L` (open the markdown link under the cursor via
-`lun open-uri` → macOS `open`). See [docs/nvim.md](docs/nvim.md).
+`lun open-uri` → the system opener). See [docs/nvim.md](docs/nvim.md).
 
 ## License
 

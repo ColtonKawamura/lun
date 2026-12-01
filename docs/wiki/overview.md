@@ -56,7 +56,7 @@ CLI output is markdown-formatted for:
 
 ## Integration
 
-- **macOS**: Native file opening (`open`), Tailscale networking
+- **macOS and Linux**: native file opening (`open` / `xdg-open`), Tailscale (or any tunnel) for remote access
 - **Git**: Optional branch management and merge commands
 - **nvim**: `:Lun` TUI launcher and `⌘⇧L` link opener
 - **Web**: PWA with service worker and offline support
