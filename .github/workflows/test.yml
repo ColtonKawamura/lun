@@ -17,7 +17,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Linux: lun links the system libsqlite3 rather than shipping one, so the
       # dev symlink (libsqlite3.so) has to be present to link.
@@ -34,3 +34,29 @@ jobs:
       # The C-header check inside src/tui/tty.rs needs `cc`; both runners have it.
       - name: Zero dependencies
         run: scripts/check-zero-deps.sh --no-build
+
+      # Unit tests cannot reach the TUI: raw mode needs a real terminal. `script`
+      # allocates a pty, so this drives the exact FFI that differs between the
+      # platforms (tcgetattr/tcsetattr with the 60-byte Linux termios,
+      # TIOCGWINSZ, terminal restore on exit) and fails if the TUI hangs, dies
+      # on startup, or leaves the alternate screen on.
+      - name: TUI smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -uo pipefail
+          lun="$GITHUB_WORKSPACE/target/release/lun"
+          board=$(mktemp -d)
+          cd "$board"
+          "$lun" init </dev/null >/dev/null
+          "$lun" add proj "demo" --status active --message m </dev/null >/dev/null
+          "$lun" add task "t" proj "demo" --status planning --message m </dev/null >/dev/null
+          ( sleep 2; printf 'q' ) | timeout 20 script -qec "$lun" /dev/null > tui.out
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "TUI exited $rc (124 = it never quit)"
+            tail -c 800 tui.out | cat -v
+            exit 1
+          fi
+          grep -qF "$(printf '\033[?1049h')" tui.out || { echo "never entered the alternate screen"; exit 1; }
+          grep -qF "$(printf '\033[?1049l')" tui.out || { echo "did not restore the terminal on exit"; exit 1; }
+          echo "ok: the TUI ran on a pty and restored the terminal"
