@@ -6,8 +6,9 @@
 --                   takes over the window; <C-\><C-\> or `q` in the TUI's
 --                   own keymap exits back to nvim).
 --   <D-L> (⌘⇧L)     Open the markdown link under the cursor via
---                   `lun open-uri <uri>`, which hands the URI to macOS
---                   `open` and reports back in the message line.
+--                   `lun open-uri <uri>`, which hands the URI to the system
+--                   opener (`open` on macOS, `xdg-open` on Linux) and reports
+--                   back in the message line.
 --
 -- Options (lazy-loaded defaults; set in your config to override):
 --   lun.bin   -- path to the lun binary (default: "lun" on PATH)
