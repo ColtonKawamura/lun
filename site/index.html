@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>lun — git for tasks and projects</title>
-<meta name="description" content="lun is git for tasks and projects: a zero-dependency, agent-agnostic CLI task tracker for macOS. Any agent drives it from the shell, every change is a commit, and an agent reads the three entries it needs instead of the whole log. One SQLite file backs the CLI, the web kanban board and the TUI.">
+<meta name="description" content="lun is git for tasks and projects: a zero-dependency, agent-agnostic CLI task tracker for macOS and Linux. Any agent drives it from the shell, every change is a commit, and an agent reads the three entries it needs instead of the whole log. One SQLite file backs the CLI, the web kanban board and the TUI.">
 <meta name="theme-color" content="#08090c">
 <link rel="canonical" href="https://coltonkawamura.github.io/lun/">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
@@ -54,7 +54,7 @@
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Zero dependencies · Agent-agnostic · macOS</p>
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Zero dependencies · Agent-agnostic · macOS &amp; Linux</p>
         <h1>Git for tasks<br><span class="grad">and projects.</span></h1>
         <p class="lede">lun is a zero-dependency task and project tracker built for agents and the humans who supervise them. File work from the shell, then watch the same tasks move across a real kanban board — in the browser, on your phone, or in the terminal.</p>
         <div class="hero-cta">
@@ -65,7 +65,7 @@
           <li>MIT</li>
           <li>Zero dependencies</li>
           <li>Any agent</li>
-          <li>Rust + macOS</li>
+          <li>Rust · macOS + Linux</li>
           <li>v0.1.0</li>
         </ul>
       </div>
@@ -95,12 +95,12 @@
         <div class="install-copy">
           <p class="eyebrow">Get started</p>
           <h2>Three commands.<br>One board.</h2>
-          <p class="section-lede">Builds a single stripped binary from nothing but this repo: no crates to download, and SQLite comes from macOS itself. Requires macOS and a Rust toolchain.</p>
+          <p class="section-lede">Builds a single stripped binary from nothing but this repo: no crates to download, and SQLite comes from the OS itself. Requires macOS or Linux, plus a Rust toolchain.</p>
           <div class="install-actions">
             <a class="btn ghost" href="https://github.com/ColtonKawamura/lun">Clone the repo <span aria-hidden="true">↗</span></a>
             <a class="btn ghost" href="https://github.com/ColtonKawamura/lun/blob/main/docs/wiki/installation.md">Installation guide</a>
           </div>
-          <p class="small-note">Homebrew tap is on the roadmap. <code>make uninstall</code> removes the binary.</p>
+          <p class="small-note">Homebrew tap is on the roadmap. On Linux, install your distro's SQLite dev package first (<code>libsqlite3-dev</code>). <code>make uninstall</code> removes the binary.</p>
         </div>
         <ol class="steps">
           <li>
@@ -137,7 +137,7 @@
       <div class="section-head reveal">
         <p class="eyebrow">No crates · no cloud · no account</p>
         <h2 id="zd-title">Zero dependencies.<br>100% local.</h2>
-        <p class="section-lede">Every parser, HTTP server, renderer and terminal toolkit lun needs is source in the repository. The only things it borrows are the SQLite engine and the C runtime that macOS already ships, so a clean build fetches nothing. And nothing leaves the machine at run time: no login, no telemetry, no sync service — your board is a file on your disk.</p>
+        <p class="section-lede">Every parser, HTTP server, renderer and terminal toolkit lun needs is source in the repository. The only things it borrows are the SQLite engine and the C runtime the operating system already ships — on macOS or on Linux — so a clean build fetches nothing. And nothing leaves the machine at run time: no login, no telemetry, no sync service — your board is a file on your disk.</p>
       </div>
 
       <div class="zd-grid reveal">
@@ -154,7 +154,7 @@
         <div class="zd-item">
           <span class="zd-num">2</span>
           <span class="zd-label">system libraries linked</span>
-          <p><code>libsqlite3</code> and <code>libSystem</code>, both part of macOS. No vendored SQLite, no bundled runtime.</p>
+          <p><code>libsqlite3</code> plus <code>libSystem</code> on macOS or <code>libc</code> on Linux — all already on the machine. No vendored SQLite, no bundled runtime.</p>
         </div>
         <div class="zd-item">
           <span class="zd-num">0</span>
@@ -163,7 +163,7 @@
         </div>
       </div>
 
-      <p class="zd-proof reveal">Check it yourself: <code>scripts/check-zero-deps.sh</code> fails if a dependency appears, if the lockfile grows, or if the binary links anything outside <code>/usr/lib</code>.</p>
+      <p class="zd-proof reveal">Check it yourself: <code>scripts/check-zero-deps.sh</code> fails if a dependency appears, if the lockfile grows, or if the binary links anything outside the system library directories (<code>/usr/lib</code>, <code>/System/Library</code> on macOS; <code>/lib</code>, <code>/usr/lib</code> on Linux).</p>
     </div>
   </section>
 
@@ -341,7 +341,7 @@
   <div class="wrap footer-inner">
     <div class="footer-brand">
       <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="24" height="24"><span class="brand-name">lun</span></a>
-      <p>Task tracking, version controlled.<br>Built with Rust, macOS, and a stubborn dislike of cloud sync.</p>
+      <p>Task tracking, version controlled.<br>Built with Rust, macOS and Linux, and a stubborn dislike of cloud sync.</p>
     </div>
     <div class="footer-links">
       <div>
