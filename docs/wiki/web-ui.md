@@ -165,6 +165,11 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 ### Card View
 - `j` / `ArrowDown`: Next card
 - `k` / `ArrowUp`: Previous card
+- `h` / `l`: Focus the previous/next column (focus only; the card does not move)
+- `d` / `D` / `>`: Move the card one column forward (toward closed)
+- `dd`: Move the card straight to Closed. A single `d`, then a second `d` on the same card within 0.8 s; the two count as one move, so one `u` returns the card to where the chord started
+- `U` / `<`: Move the card one column backward (toward planning)
+- `u`: Undo the newest card move made from this browser tab (a key move or a drag), one step per press, 50 moves deep. The list is in memory only: moves made by the CLI, an agent or another tab are not in it, and a reload clears it
 - `Enter`: Open card
 - `Esc`: Close modal
 
@@ -258,7 +263,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v2`; a UI change bumps that name so the previous
+- Names its cache `lun-v3`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
