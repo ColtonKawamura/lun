@@ -53,7 +53,7 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
 
 - DB layer + core CLI (`status`, `add proj`, `add task`, `task`, `move`, `log`)
 - Task workflows (`task ls|edit|complete|reopen|archive|unarchive`) and project/task attachments
-- Permanent deletion of projects and tasks (`rm proj`, `rm task`) from the CLI, the TUI command line, and the web UI (`g d`, Delete task); `x` archives a card
+- Permanent deletion of projects and tasks (`rm proj`, `rm task`) from the CLI, the TUI command line, and the web UI (`g d`, Delete task); `x` archives a card (Undo toast), and on the board `dd` closes the selected card while `u` undoes the last move
 - Web UI notes render live, Obsidian-style: every line shows rendered, and only the line you click into shows raw markdown (`Enter`/`Shift+Enter` for a new line, `Ctrl+Enter` saves)
 - Links & attachments (`attach`, `link`, `unlink`, `open-link`, `open-uri`)
 - Web board links you can drag: drop a URL onto a card, or drop a Mail message's `.eml` file (save it to the Desktop from Mail first) onto a card or into a task's Links section; the card then shows a chip that opens it — Mail on macOS and iOS, a tab for `http(s)`
