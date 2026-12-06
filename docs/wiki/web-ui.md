@@ -29,7 +29,8 @@ lun serve 127.0.0.1:8080         # Local only
   says which one it is. The label stays hidden if that call fails.
 - The project picker (`All Projects` by default)
 - A Board / List view toggle
-- `+ New` for a card and `+ Project` for a project; `Delete project` appears
+- `+ New` for a card (in the selected card's column, and in the project the
+  picker shows) and `+ Project` for a project; `Delete project` appears
   while a real project is selected (hidden on All Projects and `P-000`)
 - The page title row names the selected project on desktop; on phones it is
   hidden because the picker already names it
@@ -177,7 +178,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 
 ### Global
 - `?`: Toggle help
-- `a`: New card in the selected column. The title box opens empty, and the `a` is not typed into it
+- `a`: New card in the selected card's column (Planning when nothing is selected), in the project the picker shows (`Unassigned` on All Projects). The title box opens empty, the `a` is not typed into it, and the box stays put while you type even when an agent writes to the board, because a live refresh does not render under an open title box
 - `f`: Toggle the filter bar. The `f` is not typed into the search box
 - `g p`: Project picker
 - `g d`: Delete the selected project (opens a confirm dialog; `Esc` cancels)

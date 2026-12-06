@@ -1119,7 +1119,9 @@ body {
   border: 1px solid rgba(124, 92, 255, 0.35);
   border-radius: 10px;
   padding: 8px;
-  margin-bottom: 6px;
+  /* Sits in the column beside .card-list (which has 6px padding), so a board
+     re-render cannot replace it mid-type. */
+  margin: 0 6px 6px;
 }
 .new-card-form input {
   width: 100%;
@@ -2003,9 +2005,13 @@ function populateProjectFilters() {
   selects.forEach(id => {
     const sel = document.getElementById(id);
     const defaultOpt = id === 'projectFilter' ? '<option value="">All Projects</option>' : '';
+    // Rebuilding the options resets the choice; keep the selected project so a
+    // live refresh does not throw the board back to All Projects.
+    const keep = sel.value;
     sel.innerHTML = defaultOpt + projects.map(p =>
       `<option value="${p.id}">${p.project_key} — ${escapeHtml(p.name)}</option>`
     ).join('');
+    if (keep && Array.from(sel.options).some(o => o.value === keep)) sel.value = keep;
   });
   // Update accent colour to match currently selected project (or default)
   updateProjectTitle(document.getElementById('projectFilter').value);
@@ -2188,6 +2194,12 @@ async function refreshFromServer() {
   const before = new Map(tasks.map(t => [t.task_key, t.status]));
   await loadProjects();
   await loadTasks();
+  // Check again before painting: the form can open while those fetches are in
+  // flight, and rendering would move the board under it mid-type.
+  if (document.querySelector('.new-card-form')) {
+    scheduleLiveRefresh();
+    return;
+  }
   flashKeys = new Set();
   tasks.forEach(t => {
     const was = before.get(t.task_key);
@@ -2315,8 +2327,7 @@ function setupEventListeners() {
 
   // Filter bar
   document.getElementById('newCardBtn').addEventListener('click', () => {
-    const status = activeCard?.col || STATUS_ORDER[0];
-    startNewCard(status);
+    startNewCard();
   });
 
   // New Project button
@@ -3437,16 +3448,28 @@ function uploadFiles(files) {
   });
 }
 
-// New card form
+// New card form. The form sits in the column, next to the .card-list rather
+// than inside it: a board re-render replaces the list's contents, and the
+// title you are typing must survive one.
 function startNewCard(status) {
+  // The selected card's column, unless a column was named. The task's status
+  // is read from the data: activeCard only carries its key.
+  const selected = activeCard?.key ? tasks.find(t => t.task_key === activeCard.key) : null;
+  status = status || selected?.status || activeCard?.col || STATUS_ORDER[0];
+  if (!STATUS_ORDER.includes(status)) status = STATUS_ORDER[0];
+
+  // The form lives on the board, so get the board on screen before focusing it.
+  if (currentView !== 'board') setView('board');
+
   // Remove existing form
   document.querySelectorAll('.new-card-form').forEach(f => f.remove());
-  
-  const container = document.getElementById(status);
+
+  const list = document.getElementById(status);
   const form = document.createElement('div');
   form.className = 'new-card-form';
+  form.dataset.status = status;
   form.innerHTML = `<input type="text" placeholder="New task title... (Enter to create, Esc to cancel)">`;
-  container.prepend(form);
+  list.closest('.column').insertBefore(form, list);
   form.querySelector('input').focus();
 }
 
@@ -3456,21 +3479,31 @@ function handleNewCardForm(e) {
   const activeForm = forms[0]; // only one should be visible
   
   if (document.activeElement !== activeForm) return;
+  const form = activeForm.closest('.new-card-form');
   
   if (e.key === 'Enter') {
     e.preventDefault();
+    // The form is removed below, so handleKeyboard would otherwise see Enter
+    // with nothing focused and open the selected card's modal.
+    e.stopImmediatePropagation();
     const title = activeForm.value.trim();
     if (title) {
-      const status = activeForm.closest('.card-list').id;
-      createTaskOnServer({title, status}).then(task => {
+      const status = form.dataset.status || STATUS_ORDER[0];
+      // A card made while a project is selected belongs to that project; on
+      // All Projects it goes to Unassigned, as before.
+      const data = {title, status};
+      const projectId = parseInt(document.getElementById('projectFilter').value);
+      if (projectId) data.project_id = projectId;
+      createTaskOnServer(data).then(task => {
         if (task) {
           loadTasks().then(render);
         }
       });
     }
-    activeForm.closest('.new-card-form').remove();
+    form.remove();
   } else if (e.key === 'Escape') {
-    activeForm.closest('.new-card-form').remove();
+    e.stopImmediatePropagation();
+    form.remove();
   }
 }
 
@@ -3542,6 +3575,11 @@ function handleKeyboard(e) {
     }
     return;
   }
+
+  // The quick-add form owns the keyboard while its title box has focus:
+  // handleNewCardForm (registered first) already handled Enter and Esc, and no
+  // board key may fire for the rest of a typed title.
+  if (document.activeElement && document.activeElement.closest('.new-card-form')) return;
 
   // While the delete-project dialog is open, board keys must not fire behind it.
   if (document.getElementById('deleteProjectOverlay').classList.contains('active')) return;
@@ -3773,8 +3811,7 @@ function handleKeyboard(e) {
   if (e.key === 'a') {
     // Stop the key being typed into the title input we are about to focus.
     if (!e.metaKey && !e.ctrlKey && !e.altKey) e.preventDefault();
-    const status = activeCard?.col || STATUS_ORDER[0];
-    startNewCard(status);
+    startNewCard();
     return;
   }
 
