@@ -61,12 +61,12 @@ Five columns, left to right — the task statuses:
 - A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Ctrl+L` opens the same link from the keyboard
 - **Drag a link onto a card** (a URL from a browser tab, or a link from any app) to save it on that task. A Mail message goes through its `.eml` file: save it to the Desktop from Mail, then drop that file on the card. The card highlights while you drag over it, and the drag's plain text becomes the label. See [Attachments & Links](attachments-links.md#dragging-a-link-onto-a-card)
 - Click a card (or focus it and press `Enter`) to open the details modal
-- Drag a card to another column to change its status; `d`/`u` (or `>`/`<`)
-  shift the focused card one column right/left; `x` archives it (Undo toast);
-  to set a card to Closed use the **Close** button in its window, or `d`
+- Drag a card to another column to change its status; `Space h` / `Space l`
+  shift the focused card one column left/right; `x` archives it (Undo toast);
+  to set a card to Closed use the **Close** button in its window, or `Space d`
 - The filter bar (`f`) filters by project, status, priority, scope and text
 - **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save and Close). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
-- **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `d`/`u` on the board.)
+- **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `Space d` on the board.)
 - **Deleting a project:** pick a project, then press `g d` or click **Delete project** in the header. A dialog shows how many tasks it has and asks what to do: move them to another project (the default), or delete them too. Choosing "delete the tasks too" shows a checkbox ("I understand N tasks will be permanently deleted...") and keeps the red button disabled, labelled "Delete project and N tasks", until you tick it; switching back to "Move" clears the tick. A project with no tasks needs no choice. `Esc`, **Cancel** or a click outside closes it without changing anything. The button is hidden on "All Projects" and on `P-000 Unassigned`.
 
 ### Task Details Modal
@@ -169,9 +169,8 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `j` / `ArrowDown`: Next card
 - `k` / `ArrowUp`: Previous card
 - `h` / `l`: Focus the previous/next column (focus only; the card does not move)
-- `d` / `D` / `>`: Move the card one column forward (toward closed)
-- `dd`: Move the card straight to Closed. A single `d`, then a second `d` on the same card within 0.8 s; the two count as one move, so one `u` returns the card to where the chord started
-- `U` / `<`: Move the card one column backward (toward planning)
+- `Space h` / `Space l`: Move the card one column left/right (toward planning/closed). Space is the leader key; press Space, then `h` or `l` within 0.8 s
+- `Space d`: Move the card straight to Closed, recorded as one move so a single `u` returns it to the status it came from
 - `u`: Undo the newest card move made from this browser tab (a key move or a drag), one step per press, 50 moves deep. The list is in memory only: moves made by the CLI, an agent or another tab are not in it, and a reload clears it
 - `Enter`: Open card
 - `Esc`: Close modal

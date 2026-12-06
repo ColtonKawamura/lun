@@ -1488,9 +1488,8 @@ body {
       <tr><td>k / ↑</td><td>Move up (across board)</td></tr>
       <tr><td>h</td><td>Focus previous column</td></tr>
       <tr><td>l</td><td>Focus next column</td></tr>
-      <tr><td>d / D / &gt;</td><td>Move card forward one column (toward closed)</td></tr>
-      <tr><td>dd</td><td>Move card straight to Closed (one Undo step)</td></tr>
-      <tr><td>U / &lt;</td><td>Move card backward (toward planning)</td></tr>
+      <tr><td>Space h / Space l</td><td>Move card one column left / right (toward planning / closed)</td></tr>
+      <tr><td>Space d</td><td>Move card straight to Closed (one Undo step)</td></tr>
       <tr><td>u</td><td>Undo the last card move</td></tr>
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Ctrl+L</td><td>Open first link on selected card</td></tr>
@@ -1517,8 +1516,8 @@ body {
 <div class="hint-bar">
   <span><kbd>j/k</kbd> move</span>
   <span><kbd>h/l</kbd> columns</span>
-  <span><kbd>d</kbd>/<kbd>U</kbd> status</span>
-  <span><kbd>dd</kbd> close</span>
+  <span><kbd>space h/l</kbd> status</span>
+  <span><kbd>space d</kbd> close</span>
   <span><kbd>u</kbd> undo</span>
   <span><kbd>Enter</kbd> detail</span>
   <span><kbd>a</kbd> new</span>
@@ -1557,17 +1556,10 @@ let zBuffer = false;
 let zBufferTimer = null;
 let dBuffer = false;
 let dBufferTimer = null;
-// Board `dd` chord (d, then d within 0.8 s, moves the card to Closed). Its own
-// buffer, separate from the modal's link-delete `dd`, so the two cannot leak
-// into each other when a card is opened between the two presses.
-let ddBuffer = false;
-let ddTimer = null;
 // Card moves made from this board (keys or drag), newest last: {key, from, to}.
 // `u` reverses the newest one. Kept in memory only, so a reload clears it.
 const moveUndo = [];
 const MOVE_UNDO_LIMIT = 50;
-// The one-step move a single `d` just made, while its `dd` window is open.
-let chordMove = null; // {key, from}
 let modalInsertMode = false;
 // Keyboard order inside the task modal. A collapsible section's header is one
 // stop; the controls in its body are the following stops and are skipped while
@@ -3830,25 +3822,14 @@ function handleKeyboard(e) {
         return;
     }
   } else if (e.key === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    // dd: the second d on the same card inside the 0.8 s window sends it to Closed.
-    if (ddBuffer && chordMove && chordMove.key === activeCard?.key) {
-      ddBuffer = false;
-      clearTimeout(ddTimer);
+    // Space d: send the card straight to Closed. A bare d does nothing; status
+    // moves are Space h / Space l.
+    if (leader) {
+      e.preventDefault();
       moveSelectedToClosed();
-      return;
+      leader = false;
+      if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
     }
-    const from = shiftStatus(1);
-    if (from) {
-      chordMove = {key: activeCard.key, from};
-      ddBuffer = true;
-      clearTimeout(ddTimer);
-      ddTimer = setTimeout(() => { ddBuffer = false; chordMove = null; }, 800);
-    }
-  } else if ((e.key === 'D' || e.key === '>') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    shiftStatus(1);
-  } else if ((e.key === 'U' || e.key === '<') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    shiftStatus(-1);
   } else if (e.key === 'u' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
     undoLastMove();
@@ -3919,7 +3900,7 @@ function focusCard(cards, idx, delta) {
 }
 
 // h/l: move focus to the previous/next column (closest row) — focus
-// navigation only. Use u/d to move the card itself between columns.
+// navigation only. Use Space h / Space l to move the card itself between columns.
 function moveCardLeft() {
   if (!activeCard?.key) return;
   const task = tasks.find(t => t.task_key === activeCard.key);
@@ -3980,9 +3961,9 @@ function recordMove(key, from, to) {
   if (moveUndo.length > MOVE_UNDO_LIMIT) moveUndo.shift();
 }
 
-// Status writes are serialized, so a fast dd cannot be overtaken by the single
-// `d` that started the chord (two fetches committing out of order would leave
-// the card in the intermediate column).
+// Status writes are serialized, so a fast second move cannot be overtaken by
+// the first (two fetches committing out of order would leave the card in the
+// intermediate column).
 let statusWrite = Promise.resolve();
 function queueStatusWrite(key, status) {
   statusWrite = statusWrite.catch(() => {}).then(() => updateTaskOnServer(key, {status}));
@@ -4004,29 +3985,20 @@ function shiftStatus(dir) {
   return task.status;
 }
 
-// dd: send the selected card straight to Closed. The first `d` of the chord
-// already moved it one column and recorded that hop, so the two are folded
-// into one entry: a single `u` returns the card to where the chord started.
+// Space d: send the selected card straight to Closed, recorded as one move
+// from where it was, so a single `u` brings it back.
 function moveSelectedToClosed() {
   if (!activeCard?.key) return;
   const key = activeCard.key;
   const task = tasks.find(t => t.task_key === key);
-  const chord = chordMove && chordMove.key === key ? chordMove : null;
-  chordMove = null;
   if (!task || task.status === 'closed') return;
-  const from = chord ? chord.from : task.status;
-  const last = moveUndo[moveUndo.length - 1];
-  if (chord && last && last.key === key && last.from === chord.from) moveUndo.pop();
-  recordMove(key, from, 'closed');
+  recordMove(key, task.status, 'closed');
   queueStatusWrite(key, 'closed').then(() => loadTasks().then(render));
 }
 
 // u: undo the newest card move made from this board. Moves made by an agent,
 // the CLI or another tab are not in this list, and a reload clears it.
 function undoLastMove() {
-  ddBuffer = false;
-  clearTimeout(ddTimer);
-  chordMove = null;
   const move = moveUndo.pop();
   if (!move) { showCopyToast('Nothing to undo'); return; }
   activeCard = {key: move.key};
