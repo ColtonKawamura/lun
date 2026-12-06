@@ -135,8 +135,9 @@ lun task edit T-014 --scope physics --message "set scope"       # --scope none c
 lun task T-014,T-015,T-016 --status review --message "PRs open"
 lun task edit T-014,T-015 --labels pr-open-needs-review --priority high
 
-# Free-form commit entry
+# Free-form commit entry (multi-line: repeat -m, or one $'...' string)
 lun log T-014 -m "jobs 4812331-2 submitted"
+lun log T-014 -m $'jobs submitted\n\n- 4812331-2 on gpu\n- 4812331-3 queued'
 
 # Links and PR records (these read a commit message from stdin: close it)
 lun link task T-014 "PR #12" "https://github.com/me/repo/pull/12" </dev/null

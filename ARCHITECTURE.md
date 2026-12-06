@@ -103,6 +103,7 @@ Verified on the Linux-port branch: `cargo test` passed on macOS (451 tests, 0 fa
 - **The database is the store.** Rendered text is never saved. (`docs/architecture.md:24-26`)
 - **Every state change writes a log row.** Note edits also write the diff, in the same transaction (`docs/schema.md:132-135`; commit 55fd3cc).
 - **One formatter, two surfaces.** CLI and TUI share the history renderers in `cli.rs` (commit f08ca9f).
+- **A log message keeps its line breaks and is rendered line by line.** CLI and TUI history split it with `message_block_lines` in `cli.rs` (one display line per message line, body indented under `Commit:`); the logs API adds `message_html` rendered from the message's markdown (`logs_reply` in `server.rs`). `--oneline` collapses it.
 - **Exact-match resolution.** Unknown or ambiguous targets fail. Exit 2 for usage and resolution errors, 1 for DB and IO errors (`src/cli.rs:34-40`).
 - **No crates, on either platform.** Helpers a normal project would take from crates.io are in-tree (`README.md:164-174`), and the platform layer uses the C library the OS ships rather than a platform crate (decision 57).
 - **No network at runtime.** Nothing in `src/` opens an outbound connection: `lun serve` only listens, and the only processes lun spawns are the opener, `git` and `tput` (`SPEC.md` R24).

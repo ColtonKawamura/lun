@@ -107,6 +107,8 @@ lun root                                    # which board am I using?
 lun status --json                           # projects + per-status counts
 lun task ls --project "soft pack" --status review
 lun log T-014 -3 --oneline                  # just the 3 newest history entries
+lun log T-014 -m "jobs 4812331-2 submitted"              # free-form commit entry
+lun log T-014 -m "top line" -m $'- bullet one\n- bullet two'   # line breaks kept; each -m is a paragraph
 lun task T-014 --status review --message "PR #12 open"   # --message = the commit line
 lun link task T-014 "PR #12" "<url>" </dev/null           # close stdin: no prompt
 ```

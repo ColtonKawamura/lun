@@ -56,6 +56,17 @@ pub fn is_task_status(status: &str) -> bool {
     TASK_STATUSES.contains(&status)
 }
 
+/// Normalize a log message for storage: `\r\n` and lone `\r` become `\n`,
+/// and trailing newlines are dropped. Line breaks and interior blank lines
+/// are kept, so a message can carry paragraphs and bullets.
+pub fn normalize_log_message(message: &str) -> String {
+    message
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .trim_end_matches('\n')
+        .to_string()
+}
+
 /// Human-readable list for error messages: "planning, review, ... or closed".
 pub fn task_status_list() -> String {
     let (last, rest) = TASK_STATUSES.split_last().expect("non-empty");
@@ -1467,9 +1478,10 @@ impl Lun {
         user: Option<&str>,
     ) -> Result<i64> {
         let user = user.unwrap_or(DEFAULT_USER);
+        let message = normalize_log_message(message);
         let timestamp = Self::now();
         let parent = self.parent_log_hash(entity_type, entity_id)?;
-        let hash = Self::compute_log_hash(&parent, entity_type, entity_id, &timestamp, user, action, message, details);
+        let hash = Self::compute_log_hash(&parent, entity_type, entity_id, &timestamp, user, action, &message, details);
         self.conn.execute(
             "INSERT INTO logs (entity_type, entity_id, timestamp, user, action, message, details, hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
@@ -2718,9 +2730,10 @@ impl Lun {
         message: &str,
         details: &str,
     ) -> Result<i64> {
+        let message = normalize_log_message(message);
         let timestamp = Self::now();
         let parent = self.parent_log_hash(entity_type, entity_id)?;
-        let hash = Self::compute_log_hash(&parent, entity_type, entity_id, &timestamp, user, action, message, details);
+        let hash = Self::compute_log_hash(&parent, entity_type, entity_id, &timestamp, user, action, &message, details);
         self.conn.execute(
             "INSERT INTO logs (entity_type, entity_id, timestamp, user, action, message, details, hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",

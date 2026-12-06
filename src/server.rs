@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::db::{Attachment, LinkTarget, Lun, ProjectSpec, TaskListSpec, TaskSort, TaskSpec, TaskUpdateSpec};
+use crate::db::{Attachment, LinkTarget, LogEntry, Lun, ProjectSpec, TaskListSpec, TaskSort, TaskSpec, TaskUpdateSpec};
 use crate::http::json_in::{self, Field, Rejection, Schema, Ty};
 use crate::http::mime;
 use crate::http::multipart::{self, Multipart};
@@ -710,7 +710,7 @@ fn project_logs(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
         Err(e) => return api_err(404, &e.to_string()),
     };
     match lun.project_logs(project.id) {
-        Ok(l) => json_reply(200, &l),
+        Ok(l) => logs_reply(l),
         Err(e) => api_err(500, &e.to_string()),
     }
 }
@@ -977,6 +977,27 @@ fn unarchive_task(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply
     }
 }
 
+/// Log entries as JSON, each with `message_html` rendered from the message's
+/// markdown (SPEC R19: notes and logs render markdown). The raw `message`
+/// stays in the object, so agents and scripts keep reading plain text.
+fn logs_reply(entries: Vec<LogEntry>) -> Reply {
+    let out: Vec<Value> = entries
+        .into_iter()
+        .map(|e| {
+            let mut m = match e.to_json() {
+                Value::Object(m) => m,
+                _ => Map::new(),
+            };
+            m.insert(
+                "message_html".to_string(),
+                Value::String(render_markdown(&e.message)),
+            );
+            Value::Object(m)
+        })
+        .collect();
+    json_reply(200, &out)
+}
+
 fn task_logs(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
     let key = match key_param(p) {
         Ok(k) => k,
@@ -988,7 +1009,7 @@ fn task_logs(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
         Err(e) => return api_err(404, &e.to_string()),
     };
     match lun.task_logs(task.id) {
-        Ok(l) => json_reply(200, &l),
+        Ok(l) => logs_reply(l),
         Err(e) => api_err(500, &e.to_string()),
     }
 }

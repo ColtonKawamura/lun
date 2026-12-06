@@ -225,10 +225,16 @@ lun log HEAD~2 --oneline
 ```
 
 ### `lun log <project|task> -m "message"`
-Write a log entry (like `git commit -m`).
+Write a log entry (like `git commit -m`). The message may span lines, so an
+entry can carry a subject, a body and bullets; `-m` can be repeated, and each
+value becomes its own paragraph (the way repeated `git commit -m` flags do).
+History indents the body lines under `Commit:`, and the web board renders the
+message's markdown.
 ```sh
 lun log T-001 -m "Fixed the bug"
 lun log P-001 -m "Project kickoff: $F=ma$"
+lun log T-001 -m $'Fix the parser\n\n- handles empty input\n- adds a test'
+lun log T-001 -m "Top line" -m "Second paragraph"
 ```
 
 ## Attachments

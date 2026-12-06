@@ -894,6 +894,14 @@ body {
 .log-entry:last-child { border-bottom: none; }
 .log-time { color: #6c707a; font-size: 10.5px; }
 .log-hash { color: #6c707a; font-family: var(--mono); font-size: 10.5px; }
+.log-message { margin-top: 4px; word-break: break-word; }
+.log-message p { margin: 0 0 5px; }
+.log-message p:last-child { margin-bottom: 0; }
+.log-message ul, .log-message ol { margin: 4px 0; padding-left: 20px; }
+.log-message li { margin: 1px 0; }
+.log-message code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.log-message pre { background: var(--bg); padding: 8px 10px; border-radius: 6px; overflow-x: auto; }
+.log-message pre code { padding: 0; background: none; }
 .log-action { font-weight: 600; }
 .log-action.CREATE { color: var(--success); }
 .log-action.UPDATE { color: var(--accent-light); }
@@ -907,14 +915,23 @@ body {
   gap: 7px;
   margin-top: 10px;
 }
-.log-input-row input {
+.log-input-row input,
+.log-input-row textarea {
   flex: 1;
   padding: 7px 10px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
   background: #0c0d10;
   color: var(--text);
+  font-family: inherit;
   font-size: 13px;
+  line-height: 1.4;
+}
+.log-input-row textarea {
+  resize: none;
+  min-height: 33px;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
 /* Attachments */
@@ -1366,7 +1383,7 @@ body {
       </div>
 
       <div class="log-input-row">
-        <input type="text" id="logMessageInput" placeholder="Add a log message (markdown, $math$ supported)">
+        <textarea id="logMessageInput" rows="1" placeholder="Add a log message (Enter: log, Shift+Enter: new line; markdown, $math$ supported)"></textarea>
         <button class="btn" id="addLogBtn">Log</button>
       </div>
 
@@ -2370,11 +2387,17 @@ function setupEventListeners() {
     }
   });
 
-  // Log message
+  // Log message: Enter logs, Shift+Enter inserts a line break. The box grows
+  // with its content so a multi-line entry is all visible while typing.
   document.getElementById('addLogBtn').addEventListener('click', addLogMessage);
-  document.getElementById('logMessageInput').addEventListener('keydown', e => {
-    if (e.key === 'Enter') addLogMessage();
+  const logMessageInput = document.getElementById('logMessageInput');
+  logMessageInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      addLogMessage();
+    }
   });
+  logMessageInput.addEventListener('input', growLogInput);
 
   // Links: the modal's add row (works on a phone) and the board's drop target
   document.getElementById('addLinkBtn').addEventListener('click', addLinkFromModal);
@@ -2718,37 +2741,28 @@ async function loadTaskDetails(key) {
     document.getElementById('logsList').innerHTML = logs.map(l => {
       const msgEl = document.createElement('div');
       msgEl.className = 'log-entry';
+      // Short hash next to the action, like a git SHA: `lun log <hash>` shows
+      // the diff. It stays out of the message so a multi-line body can't
+      // swallow it.
+      const hash = l.hash
+        ? ` <code class="log-hash" title="${l.hash}">(${l.hash.slice(0, 7)})</code>`
+        : '';
       msgEl.innerHTML = `<span class="log-time">${l.timestamp}</span>
-        <span class="log-action ${l.action}">${l.action}</span>
-        <span class="log-message"></span>`;
+        <span class="log-action ${l.action}">${l.action}</span>${hash}
+        <div class="log-message"></div>`;
       const msgSpan = msgEl.querySelector('.log-message');
-      // Render markdown+math for log messages
-      const tempDiv = document.createElement('div');
-      tempDiv.textContent = l.message;
-      if (l.hash) {
-        // short hash after the message, like a git SHA: `lun log <hash>` shows the diff
-        const h = document.createElement('code');
-        h.className = 'log-hash';
-        h.title = l.hash;
-        h.textContent = '(' + l.hash.slice(0, 7) + ')';
-        tempDiv.appendChild(document.createTextNode(' '));
-        tempDiv.appendChild(h);
+      // The server renders the message's markdown: paragraphs, bullets and
+      // $math$ survive, and the line breaks show as the author wrote them.
+      if (typeof l.message_html === 'string' && l.message_html) {
+        msgSpan.innerHTML = l.message_html;
+      } else {
+        msgSpan.textContent = l.message;
       }
-      msgSpan.appendChild(tempDiv);
       return msgEl.outerHTML;
     }).join('');
-    // Render math in log entries
-    const logMessages = document.querySelectorAll('#logsList .log-message');
-    logMessages.forEach(el => {
-      if (window.renderMathInElement) {
-        renderMathInElement(el, {
-          delimiters: [
-            {left: '$$', right: '$$', display: true},
-            {left: '$', right: '$', display: false}
-          ]
-        });
-      }
-    });
+    // Render math in log entries: the server emits .lun-math spans, the same
+    // as the notes; notesMath also runs KaTeX's delimiter pass as a fallback.
+    document.querySelectorAll('#logsList .log-message').forEach(notesMath);
   } catch(e) {
     document.getElementById('logsSection').style.display = 'none';
   }
@@ -2795,6 +2809,13 @@ async function saveModal() {
   render();
 }
 
+function growLogInput() {
+  const input = document.getElementById('logMessageInput');
+  if (!input) return;
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+}
+
 async function addLogMessage() {
   if (!editingTask) return;
   const input = document.getElementById('logMessageInput');
@@ -2809,6 +2830,7 @@ async function addLogMessage() {
     });
     if (!res.ok) throw new Error(await res.text());
     input.value = '';
+    growLogInput();
     await loadTaskDetails(editingTask);
   } catch(e) {
     console.error('Failed to add log:', e);

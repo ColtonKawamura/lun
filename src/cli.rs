@@ -482,7 +482,7 @@ Usage:
   lun log <project|task> [-N] [--oneline] [--json] [--since ID]   History of one project/task, newest first (-N: only the N newest)
   lun log -N | HEAD~N [--oneline]   N newest entries / the Nth-newest entry across everything
   lun log <hash> [--old-notes]   One entry by the (a1b2c3d) after its message; shows the notes diff it recorded, or with --old-notes just the notes as they were before it
-  lun log <project|task> -m \"<message>\"   Write a commit-style entry
+  lun log <project|task> -m \"<message>\"   Write a commit-style entry (line breaks kept; repeat -m for paragraphs)
   lun grep \"<text>\"         Search project/task fields and commit text
   lun attach <task|project> <key|title> /path/to/file   Attach a file
   lun attach ls <task|project> <key|title>   List attachments
@@ -738,6 +738,26 @@ pub fn hash_tag(entry: &LogEntry) -> String {
     }
 }
 
+/// Display lines for a log message: the first line joins `head` (the
+/// caller's text up to the message), the rest are indented by `indent` and
+/// returned as separate items, so no renderer ever sees an embedded
+/// newline. Blank message lines stay empty, which keeps paragraphs visible.
+fn message_block_lines(message: &str, head: &str, indent: &str, hash: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut parts = message.split('\n');
+    let first = parts.next().unwrap_or("").trim_end();
+    out.push(format!("{head}{first}{hash}"));
+    for part in parts {
+        let line = part.trim_end();
+        if line.is_empty() {
+            out.push(String::new());
+        } else {
+            out.push(format!("{indent}{line}"));
+        }
+    }
+    out
+}
+
 /// Pull a string value out of a small flat JSON object stored as TEXT
 /// (e.g. `{"status": "planning", "priority": "med"}`). Details are written by
 /// lun itself with string values only; this avoids a JSON dependency.
@@ -880,7 +900,12 @@ pub fn task_view_entry_lines(entry: &LogEntry) -> Vec<String> {
         }
     }
     if entry.action != "COMMENT" && json_str(&entry.details, "note").is_none() {
-        lines.push(format!("    Commit: {}{}", entry.message, hash_tag(entry)));
+        lines.extend(message_block_lines(
+            &entry.message,
+            "    Commit: ",
+            "            ",
+            &hash_tag(entry),
+        ));
     }
     lines
 }
@@ -929,7 +954,12 @@ pub fn task_log_entry_lines(entry: &LogEntry) -> Vec<String> {
         }
     }
     if entry.action != "COMMENT" && json_str(&entry.details, "note").is_none() {
-        lines.push(format!("    Commit: {}{}", entry.message, hash_tag(entry)));
+        lines.extend(message_block_lines(
+            &entry.message,
+            "    Commit: ",
+            "            ",
+            &hash_tag(entry),
+        ));
     }
     lines
 }
@@ -964,12 +994,12 @@ pub fn log_oneline_line(entry: &LogEntry) -> String {
 /// commit message IS the line, with a compact detail line under it.
 /// `pub` so the TUI's log view (Phase 6) renders the identical lines.
 pub fn project_log_entry_lines(entry: &LogEntry) -> Vec<String> {
-    let mut lines = vec![format!(
-        "{}  {}  {}",
-        display_ts(&entry.timestamp),
-        entry.user,
-        format!("{}{}", entry.message, hash_tag(entry))
-    )];
+    let mut lines = message_block_lines(
+        &entry.message,
+        &format!("{}  {}  ", display_ts(&entry.timestamp), entry.user),
+        "    ",
+        &hash_tag(entry),
+    );
     if let Some(d) = entry_inline_details(entry) {
         lines.push(format!("    {d}"));
     }
@@ -1536,32 +1566,56 @@ pub fn log_command(app: &App, args: &[String]) -> Result<String> {
     let mut oneline = false;
     let mut old_notes = false;
     let mut positional: Vec<&String> = Vec::new();
+    let mut write_entity: Option<&String> = None;
+    let mut messages: Vec<&String> = Vec::new();
+    let mut want_message = false;
 
-    for arg in args {
-        if arg == "--oneline" {
-            oneline = true;
-        } else if arg == "--old-notes" {
-            old_notes = true;
-        } else if arg == "-m" {
-            // Write mode: entity is the arg before -m, message is the arg after
-            let pos = args
-                .iter()
-                .position(|a| *a == "-m")
-                .ok_or_else(|| DbError::new("usage", "expected: lun log <entity> -m \"message\""))?;
-            if pos == 0 {
-                return Err(DbError::new(
-                    "usage",
-                    "expected: lun log <entity> -m \"message\" (entity required before -m)",
-                ));
+    for (i, arg) in args.iter().enumerate() {
+        if arg.as_str() == "-m" {
+            // Write mode: the entity is the arg before the first -m; each -m
+            // takes the next arg as one paragraph, joined with blank lines,
+            // the way `git commit -m` repeats.
+            if write_entity.is_none() {
+                if i == 0 {
+                    return Err(DbError::new(
+                        "usage",
+                        "expected: lun log <entity> -m \"message\" (entity required before -m)",
+                    ));
+                }
+                let entity_arg = &args[i - 1];
+                if entity_arg.starts_with('-') {
+                    return Err(DbError::new(
+                        "usage",
+                        "expected: lun log <entity> -m \"message\" (entity required before -m)",
+                    ));
+                }
+                write_entity = Some(entity_arg);
             }
-            let msg = args.get(pos + 1).ok_or_else(|| {
-                DbError::new("usage", "expected: lun log <entity> -m \"message\"")
-            })?;
-            let entity = &args[pos - 1];
-            return log_write(app, entity, msg);
+            want_message = true;
+        } else if arg.as_str() == "--oneline" {
+            oneline = true;
+        } else if arg.as_str() == "--old-notes" {
+            old_notes = true;
+        } else if want_message {
+            messages.push(arg);
+            want_message = false;
         } else {
             positional.push(arg);
         }
+    }
+    if want_message {
+        return Err(DbError::new(
+            "usage",
+            "expected: lun log <entity> -m \"message\"",
+        ));
+    }
+    if let Some(entity) = write_entity {
+        let message = messages
+            .iter()
+            .map(|m| m.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        return log_write(app, entity, &message);
     }
 
     if positional.is_empty() {
@@ -1719,6 +1773,7 @@ fn log_head_n(app: &App, n: usize, oneline: bool) -> Result<String> {
 
 /// Write a log entry for an entity.
 fn log_write(app: &App, entity: &str, message: &str) -> Result<String> {
+    let message = crate::db::normalize_log_message(message);
     let resolved = resolve_entity(&app.lun, entity)?;
     let (entity_type, entity_id, key) = match resolved {
         Entity::Project(p) => ("project", p.id, p.project_key),
@@ -1730,14 +1785,27 @@ fn log_write(app: &App, entity: &str, message: &str) -> Result<String> {
         entity_id,
         "me",
         "COMMIT",
-        message,
+        &message,
         "{}",
     )?;
 
-    Ok(format!(
-        "Log #{} committed to {}: {}",
-        log_id, key, message
-    ))
+    let mut out = format!("Log #{} committed to {}:", log_id, key);
+    for (i, line) in message.split('\n').enumerate() {
+        let line = line.trim_end();
+        if i == 0 {
+            if !line.is_empty() {
+                out.push(' ');
+                out.push_str(line);
+            }
+        } else if line.is_empty() {
+            out.push('\n');
+        } else {
+            out.push('\n');
+            out.push_str("    ");
+            out.push_str(line);
+        }
+    }
+    Ok(out)
 }
 
 /// `lun log <project|task>` — commit-style history, newest first.

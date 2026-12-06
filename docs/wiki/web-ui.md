@@ -130,9 +130,10 @@ raw text never shows on lines you are not touching.
 
 ### Log Input
 - Located under Notes section
-- Text input for log messages
+- Text box for log messages; it grows with the entry
+- `Enter` (or the **Log** button) submits; `Shift+Enter` starts a new line, so
+  an entry can have a subject, paragraphs and bullets
 - Supports markdown and math (`$F=ma$`)
-- Press `Enter` or click "Log" to submit
 - Navigate to with `j`/`k` (after `i` for insert mode)
 
 ### History Section
@@ -143,7 +144,9 @@ raw text never shows on lines you are not touching.
   - `COMMIT`: Orange
   - `ATTACH`: Blue
   - `LINK`: Yellow
-- Timestamp, action, and message
+- Timestamp, action, the short hash, and the message
+- Messages render markdown: paragraphs and bullets stay structured, and the
+  line breaks show as written
 - Math equations render via KaTeX
 
 ## Keyboard Navigation
@@ -159,7 +162,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `k` / `ArrowUp`: Previous field
 - `i`: Insert mode (focus input)
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
-- `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor))
+- `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line
 - `Ctrl`/`Cmd`+`Enter`: Save the task (from any field)
 
 ### Card View

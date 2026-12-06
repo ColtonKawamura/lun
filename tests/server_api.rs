@@ -195,6 +195,31 @@ fn query_and_routing_errors_have_the_old_texts() {
 }
 
 #[test]
+fn log_messages_keep_line_breaks_and_render_markdown() {
+    let (root, addr) = start_board("multiline-log");
+    let created = json_post(addr, "/api/tasks", "{\"title\":\"Multi-line log\"}");
+    assert_eq!(created.status, 201);
+    let text = created.text();
+    let start = text.find("\"task_key\":\"").expect("task_key") + "\"task_key\":\"".len();
+    let key: String = text[start..].chars().take_while(|c| *c != '"').collect();
+
+    let body = "{\"message\":\"Top line\\n\\nSomething else on this line\\n- a bullet\\n- Another bullet\\n\\nRaw text.\"}";
+    let posted = json_post(addr, &format!("/api/tasks/{key}/logs"), body);
+    assert_eq!(posted.status, 201, "{}", posted.text());
+
+    let logs = send(addr, "GET", &format!("/api/tasks/{key}/logs"), &[], b"");
+    assert_eq!(logs.status, 200);
+    let json = logs.text();
+    // The raw message keeps its line breaks for scripts.
+    assert!(json.contains("Top line\\n\\nSomething else on this line"));
+    // The web board gets sanitized HTML: paragraphs and a real bullet list.
+    assert!(json.contains("\"message_html\":\"<p>Top line</p>"));
+    assert!(json.contains("<ul><li>a bullet</li><li>Another bullet</li></ul>"));
+    assert!(json.contains("<p>Raw text.</p>"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn attachment_upload_and_download_keep_awkward_names() {
     let (root, addr) = start_board("upload");
     let created = json_post(addr, "/api/tasks", "{\"title\":\"Upload target\"}");
