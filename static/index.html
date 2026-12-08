@@ -4452,10 +4452,11 @@ function setupPullToRefresh() {
   let pulling = false;
   
   document.addEventListener('touchstart', e => {
-    // A column scrolls itself: a downward swipe that starts on a card is a
-    // scroll, not a refresh. Without this the pull fires on every flick back
-    // up through a long column and reloads the board under the finger.
-    if (e.target.closest && e.target.closest('.card-list')) { pulling = false; return; }
+    // The column area is for the column: a downward swipe there (on a card, or
+    // on the header strip) is a scroll or a brush, not a refresh. Without this
+    // the pull fired on every flick back up a long column and reloaded the
+    // board under the finger.
+    if (e.target.closest && e.target.closest('.column')) { pulling = false; return; }
     if (window.scrollY === 0) {
       startY = e.touches[0].clientY;
       pulling = true;
