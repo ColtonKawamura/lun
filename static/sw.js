@@ -1,5 +1,5 @@
 // lun service worker — cache API responses + static assets
-const CACHE = 'lun-v7';
+const CACHE = 'lun-v8';
 const API_ROUTES = ['/api/projects', '/api/tasks', '/api/scopes', '/api/markdown/preview'];
 const STATIC_FILES = ['/', '/manifest.json', '/favicon.ico'];
 
