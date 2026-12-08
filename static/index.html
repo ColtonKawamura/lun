@@ -380,7 +380,10 @@ body {
   padding: 10px 11px;
   cursor: grab;
   position: relative;
-  touch-action: pan-x;
+  /* Both axes stay pannable: a swipe that starts on a card has to scroll the
+     column vertically (and the board sideways). Dragging is long-press only —
+     the hold timer arms it and `touchmove` calls preventDefault once it runs. */
+  touch-action: pan-x pan-y;
   -webkit-user-select: none;
   user-select: none;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -4622,7 +4625,7 @@ const CardDragDrop = (() => {
         state.touchMoved = true;
         if (state.holdTimer) { clearTimeout(state.holdTimer); state.holdTimer = null; }
         state.mode = 'idle';
-        // Let native pan-x continue (touch-action: pan-x on .card)
+        // Let native panning continue (touch-action: pan-x pan-y on .card)
       }
       return;
     }
@@ -4645,6 +4648,13 @@ const CardDragDrop = (() => {
       const t = e.changedTouches[0];
       finishDrag(t.clientX, t.clientY);
     }
+  }
+
+  function onTouchCancel() {
+    // The browser took the gesture over (it started scrolling or zooming), so
+    // the touch stream stops here. Drop any armed hold, or the 350ms timer
+    // would fire mid-scroll and lift a ghost nobody is holding.
+    reset();
   }
 
   // ── Shared ─────────────────────────────────────────────────────────
@@ -4743,6 +4753,7 @@ const CardDragDrop = (() => {
     document.getElementById('boardView').addEventListener('touchstart', onTouchStart, {passive: false});
     document.addEventListener('touchmove', onTouchMove, {passive: false});
     document.addEventListener('touchend', onTouchEnd, {passive: false});
+    document.addEventListener('touchcancel', onTouchCancel, {passive: false});
 
     // Suppress click on card after a drag
     document.getElementById('boardView').addEventListener('click', (e) => {
