@@ -3615,6 +3615,20 @@ function handleKeyboard(e) {
   if (document.getElementById('commitMsgOverlay').classList.contains('active')) {
     // An IME is composing: Enter and Escape belong to the input method.
     if (e.isComposing || e.keyCode === 229) return;
+    // Tab stays inside the dialog (field, Cancel, Move), so focus can never
+    // reach a control behind it and Enter always means the dialog.
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const stops = [
+        document.getElementById('commitMsgInput'),
+        document.getElementById('cmCancel'),
+        document.getElementById('cmOk'),
+      ];
+      const at = stops.indexOf(document.activeElement);
+      const next = (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+      stops[next].focus();
+      return;
+    }
     if (e.key === 'Escape') {
       e.preventDefault();
       resolveCommitMsg(null);
@@ -4230,7 +4244,12 @@ async function moveCardTo(key, to) {
   // entry records where the card actually is now, not where it was.
   const current = tasks.find(t => t.task_key === key);
   const from = current ? current.status : task.status;
-  if (from === to) return false;
+  if (from === to) {
+    // Someone else moved it while the dialog was open: say so rather than
+    // dropping the move without a word.
+    showCopyToast(key + ' is already in ' + (STATUS_LABELS[to] || to));
+    return false;
+  }
   recordMove(key, from, to);
   await queueStatusWrite(key, body);
   await loadTasks();
