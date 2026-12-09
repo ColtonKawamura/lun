@@ -17,6 +17,16 @@ pub const ENTER_ALTERNATE_SCREEN: &[u8] = b"\x1b[?1049h";
 pub const LEAVE_ALTERNATE_SCREEN: &[u8] = b"\x1b[?1049l";
 pub const ENABLE_BRACKETED_PASTE: &[u8] = b"\x1b[?2004h";
 pub const DISABLE_BRACKETED_PASTE: &[u8] = b"\x1b[?2004l";
+/// Mouse reporting: button events, drag while held, SGR encoding.
+pub const ENABLE_MOUSE: &[u8] = b"\x1b[?1000h\x1b[?1002h\x1b[?1006h";
+pub const DISABLE_MOUSE: &[u8] = b"\x1b[?1006l\x1b[?1002l\x1b[?1000l";
+/// OSC 8: open a hyperlink for the following cells; an empty URI closes it.
+pub fn hyperlink_open(uri: &str) -> String {
+    format!("\x1b]8;;{uri}\x1b\\")
+}
+
+pub const HYPERLINK_CLOSE: &[u8] = b"\x1b]8;;\x1b\\";
+
 pub const POP_KEYBOARD_FLAGS: &[u8] = b"\x1b[<1u";
 /// Kitty keyboard-protocol query (`CSI ? u`) followed by a primary device
 /// attributes request (`CSI c`). Terminals that support the protocol answer

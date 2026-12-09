@@ -7,11 +7,14 @@
 //! cells it covers), because the escape stream that results is part of the
 //! rendering contract.
 
+use std::sync::Arc;
+
 use super::layout::Rect;
 use super::style::{Color, Modifier, Style};
 use super::width::str_width;
 
-/// One terminal cell: a symbol, colors, attributes.
+/// One terminal cell: a symbol, colors, attributes, and an optional OSC 8
+/// hyperlink (the URI the cell opens when clicked).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     symbol: String,
@@ -20,6 +23,7 @@ pub struct Cell {
     pub underline_color: Color,
     pub modifier: Modifier,
     pub skip: bool,
+    pub link: Option<Arc<str>>,
 }
 
 impl Default for Cell {
@@ -31,6 +35,7 @@ impl Default for Cell {
             underline_color: Color::Reset,
             modifier: Modifier::empty(),
             skip: false,
+            link: None,
         }
     }
 }
@@ -80,6 +85,11 @@ impl Cell {
         self
     }
 
+    pub fn set_link(&mut self, link: Option<Arc<str>>) -> &mut Self {
+        self.link = link;
+        self
+    }
+
     /// Back to a blank default cell.
     pub fn reset(&mut self) {
         self.symbol.clear();
@@ -89,6 +99,7 @@ impl Cell {
         self.underline_color = Color::Reset;
         self.modifier = Modifier::empty();
         self.skip = false;
+        self.link = None;
     }
 }
 
@@ -143,6 +154,19 @@ impl Buffer {
     pub fn pos_of(&self, i: usize) -> (u16, u16) {
         let w = self.area.width as usize;
         (self.area.x + (i % w) as u16, self.area.y + (i / w) as u16)
+    }
+
+    /// Sets the OSC 8 hyperlink of every cell in `area` inside the buffer.
+    /// The terminal's own click handling opens the URI on the computer whose
+    /// window it is, which is what makes a link usable over SSH.
+    pub fn set_link(&mut self, area: Rect, uri: &str) {
+        let uri: Arc<str> = Arc::from(uri);
+        let area = self.area.intersection(area);
+        for y in area.top()..area.bottom() {
+            for x in area.left()..area.right() {
+                self.get_mut(x, y).set_link(Some(uri.clone()));
+            }
+        }
     }
 
     /// Applies `style` to every cell of `area` that lies inside the buffer.

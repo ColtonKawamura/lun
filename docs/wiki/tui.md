@@ -1,138 +1,129 @@
 # TUI (Terminal UI)
 
-The TUI provides a full-screen terminal interface with vim-like navigation.
-
-## Launch
+The TUI is the web board in a terminal: the same header, project title, filter
+bar, six kanban columns of cards, task-window sections and footer hints, in
+the same colors. Run it from a board directory:
 
 ```sh
-lun                         # From .lun/ directory
+lun                          # full-screen board when stdout is a terminal
 ```
 
-Or from nvim:
-```sh
-:Lun                        # Launch TUI
+Or from nvim: `:Lun` runs the TUI in a terminal buffer.
+
+## Board
+
+```
+● lun  ~/repos  ●   All Projects ▾      Board  List   + New  + Project
+All Projects
+ ⌕ Search tasks...   All Statuses ▾   All Priorities ▾   All Scopes ▾   Clear (Esc)
+╭ ● PLANNING ── 2 ─╮ ╭ ● IN-WORK ── 1 ─╮ ╭ ● REVIEW ── 9 ─╮ ...
+│ ╭──────────────╮ │ │ ╭──────────────╮ │
+│ │ card title   │ │ │ │ card title   │ │
+│ │ ↗ link chip  │ │ │ │ last log…    │ │
+│ │ T-key med ●  │ │ │ │ project      │ │
+│ ╰──────────────╯ │ │ ╰──────────────╯ │
+╰──────────────────╯ ╰──────────────────╯
+ j/k move  h/l columns  space h/l status  space d close  u undo  Enter detail …
 ```
 
-## Navigation
+- Cards show the title, the first link, the newest log line as a commit
+  preview, and the key / priority / scope / project badges, wrapped to the
+  column width.
+- **All Projects** is the default; `g p` (or clicking the ▾ chip) picks one
+  project. `Board` / `List` (`g b` / `g l`) switch views.
+- The board refreshes itself: a write from the CLI or the web board appears
+  within about a second, the changed card flashes and a toast names it.
+- The header's live dot stays green while the once-a-second database check is
+  healthy.
 
-### Card View
-- `j` / `ArrowDown`: Next card
-- `k` / `ArrowUp`: Previous card
-- `Enter`: Open card
-- `Esc`: Close modal
+## Keys
 
-### Modal Fields
-- `j` / `ArrowDown`: Next field
-- `k` / `ArrowUp`: Previous field
-- `i`: Insert mode (focus input)
-- `Esc`: Exit insert mode
+| Key | Action |
+|---|---|
+| `j` / `↓` | Next card (all columns, top to bottom) |
+| `k` / `↑` | Previous card |
+| `h` / `l` | Focus the previous / next non-empty column |
+| `Space h` / `Space l` | Move the selected card one column left / right |
+| `Space d` | Move the selected card straight to Closed (one undo step) |
+| `u` | Undo the newest card move (or archive) made from this TUI |
+| `Enter` | Open the selected card's task window |
+| `a` | New card in the focused column (inline title box) |
+| `x` | Archive the selected card (Undo toast, `u` restores) |
+| `f` | Focus the filter bar |
+| `Esc` | Clear filters · leave the filter bar · leave the List view |
+| `g p` | Project picker |
+| `g d` | Delete the selected project (dialog) |
+| `g b` / `g l` | Board view / List view |
+| `gg` / `G` | First / last card |
+| `Space c c` | Copy the selected card's task key (OSC 52) |
+| `Ctrl+L` / `o` | Open the selected card's first link |
+| `/` or `:` | Command palette (the same commands as the CLI) |
+| `?` | Keyboard help |
+| `q` | Quit |
 
-### Global
-- `?`: Toggle help
-- `q`: Quit (close modal)
-- `/`: Command mode
+The filter bar: `f` focuses search; typing filters as you go. `Tab` / `→`
+moves to the next filter, `←` / `Shift-Tab` back, `Enter` on a filter opens
+its picker, `Esc` clears the filters (a second `Esc` leaves the bar).
 
-## Command Mode
+## Task window
 
-Press `/` or `:` and type commands:
+`Enter` opens the task window, mirroring the web modal: `T-key — title`, then
+Details, Links, Notes, Attachments, Logs and PRs. Details, Links, Attachments
+and PRs start collapsed; `Enter` on a section toggles it.
 
-### Status
-```sh
-status                      # All projects
-status P-001                # Project P-001
-status P-001 --board        # Kanban board
-```
+| Key | Action |
+|---|---|
+| `j` / `k` | Next / previous stop (section headers, fields, links, notes, log box) |
+| `Enter` | Expand or collapse a section · edit the focused field · open a picker |
+| `Esc` | Collapse the focused section · close the window |
+| `e` / `i` | Edit the notes (rendered markdown; the edited line is raw) |
+| `Ctrl+S` | Save every changed field and the notes, then close |
+| `c` | Close the task (status closed) |
+| `Ctrl+D` | Delete the task (confirmation dialog) |
+| `n` | Add a link |
+| `o` / `d` | Open / delete the focused link |
+| `u` | Restore the last deleted link |
+| `Ctrl+L` | Open the first link |
 
-### Tasks
-```sh
-task T-001                  # View task
-task T-001 --status review  # Update status (planning|in-work|review|waiting-on|backlog|closed)
-task edit T-001 --title "New title"
-task complete T-001
-task reopen T-001
-task archive T-001
-```
+Notes editing uses the arrow keys, Home/End, Backspace and Enter; `Esc`
+saves and leaves the editor, `Ctrl+S` saves and stays until the window is
+saved.
 
-### Logs
-```sh
-log T-001                   # View logs
-log T-001 -m "Fixed bug"    # Write log
-```
+## Mouse
 
-### Add
-```sh
-add task "My task" proj "My project"
-add proj "My project"
-```
+The TUI enables terminal mouse reporting:
 
-### Delete a task
-```sh
-rm task T-7dqs            # asks  Permanently delete task ... [y/N]  then a commit message
-rm task "my title" --yes  # exact title, skip the y/N
-```
-Permanent, same code as `lun rm task`. Answering anything but `y` cancels without asking for a commit message. `task archive` hides a task instead.
+- the wheel scrolls the column under the pointer (or the List view, or the
+  open task window);
+- a click selects a card, releasing without dragging opens it;
+- drag a card onto another column to change its status;
+- the header buttons, filters, pickers, dialogs and the task window's footer
+  buttons are clickable.
 
-### Delete a project
-```sh
-rm proj "My project"                       # asks  Delete project ... [y/N]  then a commit message
-rm proj P-7dqs --move-to "Other project"   # a project with tasks needs --move-to or --cascade
-rm proj P-7dqs --cascade --yes             # delete its tasks too; --yes skips the y/N
-```
-It runs the same code as `lun rm proj` (see the CLI reference). Answering anything but `y` cancels without asking for a commit message. A project with tasks is refused before any prompt, with the exact command to rerun. `P-000 Unassigned` cannot be deleted. In the project view (shown after you create a project in the form), `D` fills in `rm proj <key>` for the highlighted project.
+## Links over SSH
 
-### Attachments
-```sh
-attach task T-001 ./file.png
-attach ls task T-001
-attach open task T-001 file.png
-attach rm task T-001 file.png
-```
+Locally `Ctrl+L` hands the link to the OS opener (`open` on macOS,
+`xdg-open` on Linux; `LUN_OPEN_BIN` overrides it).
 
-### Links
-```sh
-link task T-001 "Design" "https://figma.com/..."
-open-link task T-001 Design
-open-uri "https://example.com"
-```
+Over an SSH connection that opener would run on the remote machine, not on
+the computer in front of you, so the TUI does not call it. Instead the toast
+line is an **OSC 8 hyperlink** — ⌘/Ctrl-click it and your terminal opens it on
+your machine — and the URI is copied to your clipboard (OSC 52) as the
+fallback, ready to paste into your browser. This matches the web board: the
+`hermes://open/...` link is resolved by software on your computer, not by the
+board's host.
 
-### PRs
-```sh
-pr new T-001 --from feature --to main
-pr show T-001
-pr ls
-pr merge T-001
-```
+## Command palette
 
-### Search
-```sh
-grep "bug fix"
-```
+`/` or `:` opens the CLI command line; context defaults still apply:
 
-## Context
+- `log` → the current task or project
+- `add task "..."` → the current project
+- `task` → the current task
 
-Commands default to context:
-- `log` → current project or task
-- `add task "..."` → current project
-- `task` → current task
-- `status --board` → current project
+Results print in the Output view; `q`/`Esc` goes back to the board.
 
-## Vim Integration
+## Vim integration
 
-### nvim Plugin
-Add to `~/.config/nvim/lua/plugins/lun.lua`:
-
-```lua
-require('lun')
-```
-
-### Keybindings
-- `:Lun` — Launch TUI
-- `⌘⇧L` — Open links
-
-## Tips
-
-- Use `/` for quick commands
-- `j`/`k` work in most views
-- `?` shows help
-- `q` closes modals
-- Commands accept `--json` flag
+`:Lun` launches the TUI in nvim's `terminal`; `⌘⇧L` opens the markdown link
+under the cursor through `lun open-uri`. See [nvim.md](nvim.md).

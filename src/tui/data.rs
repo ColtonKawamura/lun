@@ -4,7 +4,7 @@
 //! task view and log view render entirely from this snapshot (no DB access
 //! in the render path).
 
-use crate::db::{Attachment, DbError, Link, LogEntry, Lun, Project, Task};
+use crate::db::{Attachment, DbError, Link, LogEntry, Lun, Pr, Project, Task};
 
 /// Everything one TUI frame needs.
 #[derive(Debug, Clone, Default)]
@@ -27,6 +27,8 @@ pub struct TuiData {
     /// Project log entries (`entity_type = 'project'`), appended per
     /// project, each group newest-first (DB order).
     pub project_logs: Vec<LogEntry>,
+    /// Pull requests for all tasks (web modal's PRs section).
+    pub prs: Vec<Pr>,
 }
 
 impl TuiData {
@@ -121,6 +123,35 @@ impl TuiData {
             .iter()
             .filter(|e| e.entity_id == task_id)
             .collect()
+    }
+
+    /// The task's most recent log entry (the card's commit preview).
+    pub fn last_log_for_task(&self, task_id: i64) -> Option<&LogEntry> {
+        self.logs.iter().find(|e| e.entity_id == task_id)
+    }
+
+    /// The project a task belongs to, if any.
+    pub fn project_for_task(&self, task: &Task) -> Option<&Project> {
+        task.project_id
+            .and_then(|pid| self.projects.iter().find(|p| p.id == pid))
+    }
+
+    /// PRs for one task, newest first.
+    pub fn prs_for_task(&self, task_id: i64) -> Vec<&Pr> {
+        self.prs.iter().filter(|p| p.task_id == task_id).collect()
+    }
+
+    /// Distinct scope values across all tasks, sorted.
+    pub fn scope_values(&self) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .tasks
+            .iter()
+            .filter_map(|t| t.scope.clone())
+            .filter(|s| !s.trim().is_empty())
+            .collect();
+        out.sort();
+        out.dedup();
+        out
     }
 
     /// A project's full log: its own entries plus every task entry in the
@@ -230,10 +261,12 @@ pub fn load(
     let mut attachments = Vec::new();
     let mut links = Vec::new();
     let mut logs = Vec::new();
+    let mut prs = Vec::new();
     for t in &tasks {
         attachments.extend(lun.attachments_for_task(t.id)?);
         links.extend(lun.links_for_task(t.id)?);
         logs.extend(lun.logs_for("task", t.id)?);
+        prs.extend(lun.prs_for_task(t.id)?);
     }
     for p in &projects {
         attachments.extend(lun.attachments_for_project(p.id)?);
@@ -257,5 +290,6 @@ pub fn load(
         links,
         logs,
         project_logs,
+        prs,
     })
 }

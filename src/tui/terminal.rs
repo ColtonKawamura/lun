@@ -100,6 +100,7 @@ impl<W: Write> Backend for AnsiBackend<W> {
         let mut bg = Color::Reset;
         let mut underline = Color::Reset;
         let mut modifier = Modifier::empty();
+        let mut link: Option<String> = None;
         let mut last_pos: Option<(u16, u16)> = None;
         for (x, y, cell) in content {
             // Move the cursor unless the previous cell was the one just left of this one.
@@ -107,6 +108,17 @@ impl<W: Write> Backend for AnsiBackend<W> {
                 out.extend_from_slice(ansi::move_to(x, y).as_bytes());
             }
             last_pos = Some((x, y));
+            // OSC 8 hyperlinks: close the old one, open the new one.
+            let wanted = cell.link.as_deref();
+            if link.as_deref() != wanted {
+                if link.is_some() {
+                    out.extend_from_slice(ansi::HYPERLINK_CLOSE);
+                }
+                if let Some(uri) = wanted {
+                    out.extend_from_slice(ansi::hyperlink_open(uri).as_bytes());
+                }
+                link = wanted.map(|s| s.to_string());
+            }
             if cell.modifier != modifier {
                 push_modifier_diff(&mut out, modifier, cell.modifier);
                 modifier = cell.modifier;
@@ -122,6 +134,9 @@ impl<W: Write> Backend for AnsiBackend<W> {
                 underline = cell.underline_color;
             }
             out.extend_from_slice(cell.symbol().as_bytes());
+        }
+        if link.is_some() {
+            out.extend_from_slice(ansi::HYPERLINK_CLOSE);
         }
         // Leave the terminal in its default colors and attributes after every frame.
         out.extend_from_slice(ansi::set_color(ColorSlot::Foreground, Color::Reset).as_bytes());

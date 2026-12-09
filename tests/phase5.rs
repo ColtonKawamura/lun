@@ -161,9 +161,11 @@ fn status_view_board_preview_names_all_six_columns() {
     })
     .unwrap();
     let d = data::load(&lun, "0.1.0", "p", "b".into(), Some(&p1.project_key)).unwrap();
-    let app = App::with_store(d, root.to_path_buf(), lun);
-    let text = screen(&app, 140, 60);
-    for heading in ["Planning", "In-Work", "Review", "Waiting-On", "Backlog", "Closed"] {
+    let mut app = App::with_store(d, root.to_path_buf(), lun);
+    app.board_project = Some(p1.id);
+    app.update_layout(Rect::new(0, 0, 160, 60));
+    let text = screen(&app, 160, 60);
+    for heading in ["PLANNING", "IN-WORK", "REVIEW", "WAITING-ON", "BACKLOG", "CLOSED"] {
         assert!(text.contains(heading), "board preview is missing {heading}:\n{text}");
     }
     // ...and the card itself is listed under that column.
@@ -254,7 +256,7 @@ fn palette_esc_closes_without_running() {
     term::handle_key(&mut app, &key(KeyCode::Esc));
     assert!(!app.palette_open);
     assert!(!app.quit);
-    assert_eq!(app.view, View::Initial);
+    assert_eq!(app.view, View::Board);
 }
 
 #[test]
@@ -388,51 +390,38 @@ fn project_view_j_k_enter_navigation() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn initial_screen_renders_banner_context_and_board() {
-    let (root, _lun, _p1, tasks) = fixture();
+fn initial_screen_renders_the_board_cockpit() {
+    let (root, _lun, p1, tasks) = fixture();
     let mut app = app_for(&root);
-    // Make webapp current so the board preview has tasks.
-    app.data.current_project = 1;
-    let s = screen(&app, 80, 24);
+    app.board_project = Some(p1.id);
+    app.update_layout(Rect::new(0, 0, 160, 30));
+    let s = screen(&app, 160, 30);
 
-    // Banner: the spec's ASCII art, bright purple + bold. Line 0 is
-    // "    _                    _" so the first non-space glyph is '_' at x=4;
-    // line 1 carries the pipe strokes.
-    assert!(s.contains("| | ___  _ __"));
-    let (ch, fg, _bg, bold) = cell(&app, 80, 24, 3, 1);
-    assert_eq!(ch, '|');
-    assert_eq!(fg, Color::Rgb(177, 121, 255));
-    assert!(bold);
-
-    // Subtitle + magenta separator.
-    assert!(s.contains("lun v0.1.0 \u{2014} CLI-first markdown task & project tracker"));
-
-    // Context block.
-    assert!(s.contains("Repo:"));
-    assert!(s.contains("Branch:"));
-    assert!(s.contains("main"));
-    assert!(s.contains("Project:"));
+    // Header: brand, board directory, project chip, both view tabs, buttons.
+    assert!(s.contains("● lun"), "{s}");
     assert!(s.contains("webapp"));
-    assert!(
-        s.contains("2 projects \u{b7} 4 tasks (1 planning, 1 review, 1 waiting-on, 1 closed)")
-    );
+    assert!(s.contains("Board"));
+    assert!(s.contains("List"));
+    assert!(s.contains("+ New"));
 
-    // Board preview sections + task keys/titles.
-    assert!(s.contains("BOARD (WEBAPP)"));
+    // The six columns of the web board.
+    for heading in ["PLANNING", "IN-WORK", "REVIEW", "WAITING-ON", "BACKLOG", "CLOSED"] {
+        assert!(s.contains(heading), "missing {heading}:\n{s}");
+    }
+
+    // Cards carry keys and titles.
     assert!(s.contains(&tasks[0].task_key));
     assert!(s.contains("set up sim"));
-    assert!(s.contains("tune cache"));
 
-    // Hint bar on the last row with the purple prompt symbol.
+    // Hint bar on the last row.
     let last = s.lines().last().unwrap();
-    assert!(last.contains("type \"/\" or \":\" for commands, \"q\" to quit"));
-    let (prompt, pfg, ..) = cell(&app, 80, 24, 0, 23);
-    assert_eq!(prompt, '\u{203a}');
-    assert_eq!(pfg, Color::Rgb(177, 121, 255));
+    assert!(last.contains("j/k") && last.contains("detail"), "{last}");
 
-    // Dark navy background everywhere.
-    let (_c, _fg, bg, _bold) = cell(&app, 80, 24, 79, 0);
-    assert_eq!(bg, Color::Rgb(13, 17, 28));
+    // Web board background: header strip and page.
+    let (_c, _fg, bg, _bold) = cell(&app, 160, 30, 159, 0);
+    assert_eq!(bg, Color::Rgb(16, 17, 22));
+    let (_c, _fg, bg, _bold) = cell(&app, 160, 30, 25, 10);
+    assert_eq!(bg, Color::Rgb(10, 11, 14));
 }
 
 #[test]
@@ -450,15 +439,15 @@ fn palette_renders_filtered_rows_with_inverted_selection() {
 
     // Query renders on the bottom prompt line.
     let lines: Vec<&str> = s.lines().collect();
-    assert!(lines[23].contains("› /st_"));
+    assert!(lines[23].contains("› /st▌"));
 
     // Selected row is inverted: purple background and now bottom-anchored.
     let sep_y = 24u16 - 2;
     let selected_y = sep_y - 1;
     let (ch, fg, bg, _bold) = cell(&app, 80, 24, 0, selected_y);
     assert_eq!(ch, 's');
-    assert_eq!(bg, Color::Rgb(177, 121, 255));
-    assert_eq!(fg, Color::Rgb(13, 17, 28));
+    assert_eq!(bg, Color::Rgb(124, 92, 255));
+    assert_eq!(fg, Color::Rgb(10, 11, 14));
 }
 
 #[test]
@@ -499,8 +488,9 @@ fn palette_does_not_clobber_content_top() {
     app.palette_open = true;
     let s = screen(&app, 80, 24);
     let lines: Vec<&str> = s.lines().collect();
-    assert!(lines[0].contains("    _                    _"));
-    assert!(lines[1].contains("| |    _   _ _ __"));
+    // The board header and the first column survive under the palette.
+    assert!(lines[0].contains("● lun"), "{s}");
+    assert!(s.contains("PLANNING"));
 }
 
 #[test]
@@ -513,8 +503,8 @@ fn palette_selection_highlight_still_applies() {
     let selected_y = sep_y - 1;
     let (ch, fg, bg, _bold) = cell(&app, 80, 24, 0, selected_y);
     assert_eq!(ch, 's');
-    assert_eq!(bg, Color::Rgb(177, 121, 255));
-    assert_eq!(fg, Color::Rgb(13, 17, 28));
+    assert_eq!(bg, Color::Rgb(124, 92, 255));
+    assert_eq!(fg, Color::Rgb(10, 11, 14));
 }
 
 #[test]
@@ -527,8 +517,10 @@ fn long_command_list_is_clamped_to_available_rows() {
     let s = screen(&app, 80, 10);
     let lines: Vec<&str> = s.lines().collect();
     assert_eq!(lines.len(), 10);
-    assert!(lines[8].chars().all(|c| c == '-'));
-    assert!(lines[9].contains('›'));
+    assert!(lines[0].contains("● lun"), "{s}");
+    // The list is clamped: some command rows render, the heading scrolls off.
+    assert!(s.contains("brief") || s.contains("status"), "{s}");
+    assert!(lines[9].contains('›'), "{s}");
 }
 
 #[test]
@@ -560,20 +552,20 @@ fn status_view_lists_projects_and_all_tasks() {
 }
 
 #[test]
-fn board_view_renders_five_columns() {
-    let (root, _lun, _p1, tasks) = fixture();
+fn board_view_renders_six_columns() {
+    let (root, _lun, p1, tasks) = fixture();
     let mut app = app_for(&root);
-    app.data.current_project = 1;
+    app.board_project = Some(p1.id);
     app.view = View::Board;
-    let s = screen(&app, 120, 24);
-    assert!(s.contains("BOARD (WEBAPP)"));
-    for col in ["Planning", "Review", "Waiting-On", "Backlog", "Closed"] {
+    app.update_layout(Rect::new(0, 0, 160, 30));
+    let s = screen(&app, 160, 30);
+    assert!(s.contains("webapp"));
+    for col in ["PLANNING", "IN-WORK", "REVIEW", "WAITING-ON", "BACKLOG", "CLOSED"] {
         assert!(s.contains(col), "missing column {col}");
     }
-    assert!(s.contains(&tasks[0].task_key));
-    assert!(s.contains(&tasks[1].task_key));
-    assert!(s.contains(&tasks[2].task_key));
-    assert!(s.contains(&tasks[3].task_key));
+    for task in &tasks[..4] {
+        assert!(s.contains(&task.task_key), "missing {}", task.task_key);
+    }
 }
 
 #[test]
@@ -619,13 +611,12 @@ fn message_line_overlays_above_hint_bar() {
     app.message = Some(("boom".to_string(), true));
     let s = screen(&app, 80, 24);
     let lines: Vec<&str> = s.lines().collect();
-    // Bottom bar: prompt on last line (23), separator (22), message (21).
-    assert!(lines[21].contains("boom"));
-    assert!(lines[22].chars().all(|c| c == '-'));
-    assert!(lines[23].contains("q\" to quit"));
-    let (_c, fg, _bg, bold) = cell(&app, 80, 24, 0, 21);
-    assert_eq!(fg, Color::Rgb(255, 80, 80));
-    assert!(bold);
+    // Toast row (22), hint bar (23).
+    assert!(lines[22].contains("boom"), "{s}");
+    assert!(lines[23].contains("j/k"));
+    let (ch, fg, _bg, _bold) = cell(&app, 80, 24, 2, 22);
+    assert_eq!(ch, 'b');
+    assert_eq!(fg, Color::Rgb(248, 113, 113));
 }
 
 #[test]
@@ -658,7 +649,7 @@ fn output_view_styles_project_detail_sections_and_summary() {
     assert!(s.contains("Summary: 1 project · 1 task"));
 
     let (_ch, fg, _bg, bold) = cell(&app, 90, 30, 0, 4);
-    assert_eq!(fg, Color::Rgb(177, 121, 255));
+    assert_eq!(fg, Color::Rgb(124, 92, 255));
     assert!(bold);
 
     let lines: Vec<&str> = s.lines().collect();

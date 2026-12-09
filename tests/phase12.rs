@@ -212,10 +212,10 @@ fn command_output_colors_project_status_and_log_action() {
     let action_x = lines[10].find("CREATE").unwrap() as u16;
 
     let (_status_ch, status_fg, _status_bold) = cell(&tui, 100, 24, status_x, 8);
-    assert_eq!(status_fg, Color::Rgb(90, 220, 180));
+    assert_eq!(status_fg, Color::Rgb(52, 211, 153));
 
     let (_action_ch, action_fg, action_bold) = cell(&tui, 100, 24, action_x, 10);
-    assert_eq!(action_fg, Color::Rgb(177, 121, 255));
+    assert_eq!(action_fg, Color::Rgb(124, 92, 255));
     assert!(action_bold);
 
     let _ = std::fs::remove_dir_all(&root);
@@ -381,7 +381,7 @@ fn tui_prompt_session_renders_typed_commit_message() {
     }
 
     let frame = screen(&tui, 80, 24);
-    assert!(frame.contains("Commit Message: seed alpha_"), "{frame}");
+    assert!(frame.contains("Commit Message: seed alpha▌"), "{frame}");
 
     let _ = std::fs::remove_dir_all(&root);
 }

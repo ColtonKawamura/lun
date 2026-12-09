@@ -19,7 +19,9 @@
 
 pub mod app;
 pub mod buffer;
+pub mod cockpit;
 pub mod data;
+pub mod modal;
 pub mod event;
 pub mod layout;
 pub mod parser;

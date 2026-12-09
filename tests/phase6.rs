@@ -226,29 +226,26 @@ fn resolve_log_query_ambiguous_title_lists_keys() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn t_opens_current_task_and_j_k_moves_task_selection() {
+fn t_opens_current_task_and_j_k_moves_card_selection() {
     let (root, lun) = fixture();
     let mut app = app_for(&root);
     let t1_key = lun.task_by_id(1).unwrap().task_key;
-    let t2_key = lun.task_by_id(2).unwrap().task_key;
-    assert_eq!(app.task_selected, 0);
-    assert!(app.current_task().unwrap().task_key == t1_key);
+    assert!(app.active_card.is_none());
 
-
-    // j/k move the task selection in non-project views.
+    // j/k walk the visible cards (column by column); the selection is a key.
     term::handle_key(&mut app, &key(KeyCode::Char('j')));
-    assert_eq!(app.task_selected, 1);
-    assert_eq!(app.current_task().unwrap().task_key, t2_key);
+    assert_eq!(app.active_card.as_deref(), Some(t1_key.as_str()));
+    let first = app.active_card.clone().unwrap();
+    term::handle_key(&mut app, &key(KeyCode::Char('j')));
+    assert_ne!(app.active_card, Some(first));
     term::handle_key(&mut app, &key(KeyCode::Char('k')));
-    assert_eq!(app.task_selected, 0);
-    // Wraps around.
-    term::handle_key(&mut app, &key(KeyCode::Char('k')));
-    assert_eq!(app.task_selected, 3);
+    assert_eq!(app.active_card.as_deref(), Some(t1_key.as_str()));
 
-    // t jumps to the current task's detail view (normal mode preserved).
-    app.task_selected = 1;
+    // t opens the task window for the selected card.
     term::handle_key(&mut app, &key(KeyCode::Char('t')));
     assert_eq!(app.view, View::Task);
+    assert!(app.modal.is_some());
+    assert_eq!(app.modal.as_ref().unwrap().key, t1_key);
     assert_eq!(app.mode, Mode::Normal);
 }
 
@@ -260,14 +257,8 @@ fn t_does_nothing_when_no_tasks() {
     assert!(app.current_task().is_none());
     term::handle_key(&mut app, &key(KeyCode::Char('t')));
     assert_ne!(app.view, View::Task);
-    let (msg, is_err) = app.message.clone().unwrap();
-    assert!(is_err);
-    assert!(msg.contains("no tasks"));
+    assert!(app.modal.is_none());
 }
-
-// ---------------------------------------------------------------------------
-// Key dispatch: insert mode
-// ---------------------------------------------------------------------------
 
 #[test]
 fn insert_mode_types_newlines_backspace_and_esc_returns() {
@@ -341,20 +332,20 @@ fn unsaved_note_blocks_view_switches_and_quit() {
 }
 
 #[test]
-fn h_l_are_reserved_vim_noops() {
+fn h_l_move_column_focus() {
     let (root, _lun) = fixture();
     let mut app = app_for(&root);
     term::handle_key(&mut app, &key(KeyCode::Char('j')));
-    let sel = app.task_selected;
-    term::handle_key(&mut app, &key(KeyCode::Char('h')));
+    let planning = app.active_card.clone().unwrap();
+    assert_eq!(app.board_focus_col, 0);
+    // l jumps to the nearest card in the next non-empty column.
     term::handle_key(&mut app, &key(KeyCode::Char('l')));
-    assert_eq!(app.task_selected, sel);
-    assert_eq!(app.view, View::Initial);
+    assert!(app.board_focus_col > 0);
+    assert_ne!(app.active_card, Some(planning));
+    term::handle_key(&mut app, &key(KeyCode::Char('h')));
+    assert_eq!(app.board_focus_col, 0);
+    assert_eq!(app.view, View::Board);
 }
-
-// ---------------------------------------------------------------------------
-// Key dispatch: command prompt
-// ---------------------------------------------------------------------------
 
 #[test]
 fn colon_opens_command_prompt_and_executes_status_query() {
@@ -426,7 +417,7 @@ fn command_prompt_esc_closes_without_running() {
     term::handle_key(&mut app, &key(KeyCode::Esc));
     assert!(!app.palette_open);
     assert_eq!(app.palette_query, "");
-    assert_eq!(app.view, View::Initial);
+    assert_eq!(app.view, View::Board);
 }
 
 #[test]
@@ -584,61 +575,60 @@ fn palette_task_command_with_spaces_between_words() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn task_view_renders_fields_notes_and_history() {
+fn task_window_renders_fields_notes_links_and_history() {
     let (root, lun) = fixture();
     let mut app = app_for(&root);
     let t1_key = lun.task_by_id(1).unwrap().task_key;
-    app.view = View::Task; // T-001: has attachment, link, COMMENT
-    let s = screen(&app, 90, 40);
+    app.open_modal_key(&t1_key); // T-001: attachment, link, COMMENT
+    app.modal_toggle_section(0); // Details
+    app.modal_toggle_section(1); // Links
+    app.modal_toggle_section(3); // Attachments
+    app.update_layout(Rect::new(0, 0, 100, 45));
+    let s = screen(&app, 100, 45);
 
-    assert!(s.contains(&format!("Task {t1_key}")));
-    assert!(s.contains("Project:"));
+    assert!(s.contains(&format!("{t1_key} — set up sim")), "{s}");
+    for label in ["Status", "Priority", "Project", "Scope", "Assignee", "Title"] {
+        assert!(s.contains(label), "missing field {label}:\n{s}");
+    }
     assert!(s.contains("webapp"));
-    assert!(s.contains("Title:"));
     assert!(s.contains("set up sim"));
-    assert!(s.contains("Status:"));
-    assert!(s.contains("Priority:"));
-    assert!(s.contains("Assignee:"));
-    assert!(s.contains("Description:"));
-    assert!(s.contains("Attachments:"));
+    assert!(s.contains("Notes"));
+    assert!(s.contains("Attachments"));
     assert!(s.contains("mock.png"));
-    assert!(s.contains("Links:"));
+    assert!(s.contains("Links"));
     assert!(s.contains("obsidian"));
-    assert!(s.contains("Last Commit:"));
-    assert!(!s.contains("History:"));
-    // Task view shows only the latest CLI-format entry for the task.
-    assert!(s.contains("me"));
+    assert!(s.contains("Logs"));
     assert!(s.contains("COMMENT"));
-    assert!(s.contains("Commit:"));
-    assert!(s.contains("watch cache"));
+    // The web modal's log rows show the message only; a COMMENT's JSON
+    // details stay in the CLI's own log views.
+    assert!(!s.contains("\"note\""));
 }
 
 #[test]
-fn task_view_empty_state_has_no_task() {
+fn task_view_without_a_modal_paints_the_board() {
     let root = temp_root("empty2");
     let _lun = Lun::init(&root).unwrap();
     let mut app = app_for(&root);
     app.view = View::Task;
     let s = screen(&app, 80, 24);
-    assert!(s.contains("no task selected"));
+    assert!(s.contains("● lun"), "{s}");
+    assert!(s.contains("PLANNING"));
 }
 
 #[test]
-fn task_view_insert_mode_shows_draft_lines() {
+fn task_window_notes_edit_shows_the_draft() {
     let (root, _lun) = fixture();
     let mut app = app_for(&root);
-    app.view = View::Task;
-    app.mode = Mode::Insert;
+    let key = app.data.tasks[0].task_key.clone();
+    app.open_modal_key(&key);
+    app.modal_notes_begin();
     app.notes_draft = "first line\nsecond line".into();
+    app.notes_dirty = true;
     let s = screen(&app, 90, 40);
-    // Each draft line renders as a "- " bullet under Description:.
-    let notes_idx = s.find("Description:").expect("Description: section");
-    let tail = &s[notes_idx..];
-    assert!(tail.contains("- first line"));
-    assert!(tail.contains("- second line"));
-    // Hint bar switches to the insert-mode hint.
+    assert!(s.contains("first line"), "{s}");
+    assert!(s.contains("second line"));
     let last = s.lines().last().unwrap();
-    assert!(last.contains("editing description"));
+    assert!(last.contains("ctrl-s") || s.contains("ctrl-s save"), "{s}");
 }
 
 #[test]
@@ -756,26 +746,23 @@ fn question_mark_help_backspace_and_task_open_focus_behave() {
 }
 
 #[test]
-fn o_opens_selected_attachment_and_c_toggles_completion_with_store() {
+fn ctrl_l_opens_the_first_link_and_c_toggles_completion_with_store() {
     let (root, _lun) = fixture();
     let mut app = app_with_store(&root);
-    app.view = View::Task;
-    term::handle_key(&mut app, &key(KeyCode::Right));
-    term::handle_key(&mut app, &key(KeyCode::Right));
+    let task_key = app.data.tasks[0].task_key.clone();
+    app.select_key(&task_key);
     std::env::set_var("LUN_OPEN_BIN", "true");
-    term::handle_key(&mut app, &key(KeyCode::Enter));
-    let (msg, is_err) = app.message.clone().unwrap();
-    assert!(!is_err);
-    assert!(msg.contains("Opened:"));
-    term::handle_key(&mut app, &key(KeyCode::Char('o')));
-    let (msg, is_err) = app.message.clone().unwrap();
-    assert!(!is_err);
-    assert!(msg.contains("Opened:"));
+    term::handle_key(
+        &mut app,
+        &KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL),
+    );
+    let (msg, _) = app.toast.clone().unwrap();
+    assert!(msg.contains("Opened"), "{msg}");
 
     term::handle_key(&mut app, &key(KeyCode::Char('c')));
-    assert_eq!(app.current_task().unwrap().status, "closed");
+    assert_eq!(app.data.tasks[0].status, "closed");
     term::handle_key(&mut app, &key(KeyCode::Char('c')));
-    assert_eq!(app.current_task().unwrap().status, "planning");
+    assert_eq!(app.data.tasks[0].status, "planning");
     std::env::remove_var("LUN_OPEN_BIN");
     let _ = std::fs::remove_dir_all(&root);
 }

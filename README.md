@@ -57,10 +57,13 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
 - Web UI notes render live, Obsidian-style: every line shows rendered, and only the line you click into shows raw markdown (`Enter`/`Shift+Enter` for a new line, `Ctrl+Enter` saves)
 - Links & attachments (`attach`, `link`, `unlink`, `open-link`, `open-uri`)
 - Web board links you can drag: drop a URL onto a card, or drop a Mail message's `.eml` file (save it to the Desktop from Mail first) onto a card or into a task's Links section; the card then shows a chip that opens it — Mail on macOS and iOS, a tab for `http(s)`
-- Full-screen TUI (purple theme): `/` command palette, board/status/project
-  views, task detail with vim-style keys, in-TUI logs, `/new-task`,
-  `/new proj` (plus `/new-project` alias), `/move`, and focused link opening
-  ([docs/tui.md](docs/tui.md))
+- Full-screen TUI that mirrors the web board in the terminal: the same
+  header, project title, filter bar, six kanban columns and cards, board and
+  list views, the task window with collapsible sections, live refresh from
+  agent writes, mouse click/drag, and the web palette
+  ([docs/tui.md](docs/wiki/tui.md)); `/` or `:` still runs any CLI command,
+  `/new-task`, `/new proj` and `/move` are the forms, and links open on the
+  computer you are sitting at even over SSH (OSC 8 + OSC 52)
 - TUI command prompt parity with the CLI: press `/` or `:` and run the same
   `lun ...` commands without the `lun` prefix; the latest command output stays
   on screen until another command replaces it

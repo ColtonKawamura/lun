@@ -16,6 +16,54 @@ use crate::tui::widgets::Widget;
 /// and a transient message (if any) on the line above the separator.
 pub fn paint(buf: &mut Buffer, area: Rect, app: &App) {
     FillBg.render(area, buf);
+
+    // The board cockpit owns the whole frame (header, filters, columns, hint
+    // bar). The task window and the overlays paint on top of it.
+    let board_like = matches!(
+        app.view,
+        View::Board | View::List | View::Task | View::Initial
+    );
+    if board_like {
+        if app.view == View::List {
+            crate::tui::cockpit::paint_list(buf, area, app);
+        } else {
+            crate::tui::cockpit::paint(buf, area, app);
+        }
+        if app.view == View::Task && app.modal.is_some() {
+            crate::tui::modal::paint_modal(buf, area, app);
+        }
+        // A link opened over SSH: the toast line is an OSC 8 hyperlink, so
+        // the viewer's own terminal opens it on the viewer's machine.
+        if let Some(uri) = app.link_hint.as_deref() {
+            if app.toast_fresh() {
+                let l = crate::tui::cockpit::layout(area, app);
+                buf.set_link(
+                    Rect::new(
+                        l.area.left() + 1,
+                        l.toast_y,
+                        l.area.width.saturating_sub(2),
+                        1,
+                    ),
+                    uri,
+                );
+            }
+        }
+        if app.palette_open {
+            paint_palette_bar(buf, area, app);
+            paint_palette(buf, area, app);
+        }
+        if app.picker.is_some() {
+            crate::tui::cockpit::paint_picker(buf, area, app);
+        }
+        if app.delete_dialog.is_some() {
+            crate::tui::cockpit::paint_delete_dialog(buf, area, app);
+        }
+        if app.help_open {
+            crate::tui::cockpit::paint_help(buf, area, app);
+        }
+        return;
+    }
+
     let prompt_y = area.bottom().saturating_sub(1);
     let sep_y = prompt_y.saturating_sub(1);
     let content = Rect {
@@ -26,12 +74,12 @@ pub fn paint(buf: &mut Buffer, area: Rect, app: &App) {
     };
 
     match app.view {
-        View::Initial => paint_initial(buf, content, app),
+        View::Initial | View::Board => crate::tui::cockpit::paint(buf, area, app),
+        View::List => crate::tui::cockpit::paint_list(buf, area, app),
+        View::Task => {}
         View::Output => paint_output(buf, content, app),
         View::Status => paint_status(buf, content, app),
-        View::Board => paint_board(buf, content, app),
         View::Project => paint_project(buf, content, app),
-        View::Task => paint_task(buf, content, app),
         View::Log => paint_log(buf, content, app),
         View::NewTask => paint_new_task(buf, content, app),
         View::NewProject => paint_new_project(buf, content, app),
@@ -1341,6 +1389,31 @@ fn paint_placeholder(buf: &mut Buffer, area: Rect, app: &App) {
             Style::default().fg(t::TEXT),
         );
     }
+}
+
+/// The bottom prompt line of the command palette on the board views (the
+/// board's hint bar is replaced by the `›` prompt while the palette is open).
+fn paint_palette_bar(buf: &mut Buffer, area: Rect, app: &App) {
+    let y = area.bottom().saturating_sub(1);
+    let rect = Rect::new(area.left(), y, area.width, 1);
+    for x in rect.left()..rect.right() {
+        buf.get_mut(x, y).set_symbol(" ").set_bg(t::BG_SECONDARY);
+    }
+    put(
+        buf,
+        area.left(),
+        y,
+        t::PROMPT,
+        Style::default().fg(t::ACCENT).bg(t::BG_SECONDARY),
+    );
+    let query = format!("{}▌", app.current_command_prompt());
+    put(
+        buf,
+        area.left() + 2,
+        y,
+        &query,
+        Style::default().fg(t::CYAN).bg(t::BG_SECONDARY),
+    );
 }
 
 /// The command-completion overlay (bottom-anchored above the separator).

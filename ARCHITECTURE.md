@@ -28,11 +28,22 @@ Web server
 - `src/markdown.rs` with `src/markdown/`: markdown to HTML for the web. `block.rs` and `inline.rs` (parsers), `render.rs` (HTML output), `scan.rs` (byte scanners), `url.rs` (URL policy), and the `entities.rs`, `casefold.rs`, `puncttable.rs` data tables.
 
 TUI
-- `src/tui/term.rs`: terminal driver and the keymap (`handle_key`).
-- `src/tui/app.rs`: TUI state: views, palette, modes, notes draft.
-- `src/tui/data.rs`: snapshot of DB state, loaded once per view switch.
+- `src/tui/term.rs`: terminal driver, the keymap (`handle_key`), the live
+  `PRAGMA data_version` tick, mouse dispatch and the OSC 52 clipboard write.
+- `src/tui/app.rs`: TUI state: board scope and filters, the selected card
+  (by key), per-column scroll, pickers, the task window and its drafts, the
+  undo stack, live refresh, and mouse handling.
+- `src/tui/data.rs`: snapshot of DB state (projects, tasks, logs, links,
+  attachments, PRs), loaded per view switch and per live tick.
+- `src/tui/cockpit.rs`: the board bars, cards, list view, pickers, help and
+  delete dialog, plus `layout()` — the one geometry function the painter and
+  the hit map share.
+- `src/tui/modal.rs`: the task window's rows, sections and painting.
 - `src/tui/render.rs`: paints one frame into a buffer. No IO (its header says so).
-- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore.
+- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, OSC 8 hyperlinks per cell, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore.
+- Over SSH the TUI never runs the local opener: links are OSC 8 hyperlinks
+  plus an OSC 52 clipboard copy, so the viewer's terminal opens them on the
+  viewer's machine (`DECISIONS.md` #64).
 
 Other
 - `static/`: the web app (`index.html`, `sw.js`, `manifest.json`, icons), compiled into the binary.
@@ -79,9 +90,10 @@ Web:  browser (static/ PWA) -> /api/* -> server.rs -> http.rs
       a write made by another process -> seen by polling PRAGMA data_version each second
       notes and logs                -> markdown.rs (HTML rendered on the server)
 
-TUI:  lun (on a TTY) -> tui/term.rs (keys) -> app.rs (state)
-        -> data.rs (snapshot from db.rs per view switch) -> render.rs (pure) -> terminal.rs
-      notes edits and file drops write back through db.rs
+TUI:  lun (on a TTY) -> tui/term.rs (keys, mouse, once-a-second data_version tick)
+        -> app.rs (state) -> data.rs (snapshot from db.rs) -> cockpit.rs / modal.rs / render.rs (pure)
+        -> terminal.rs (diffed writes, OSC 8 links)
+      notes edits, card moves and file drops write back through db.rs, then refresh
 ```
 
 No front end keeps its own copy of the data between commands. The TUI and the web page hold in-memory snapshots only while they run.
@@ -121,7 +133,7 @@ No repo doc states this procedure. It is derived from the layout and from how pa
 2. Data: add the method on `Lun` in `db.rs`, and log the change with a commit-style message.
 3. CLI: add the command in `cli.rs`, add it to `TOP_LEVEL_COMMANDS` (`cli.rs:58-79`; commit 6d56ebd), update `help_text` (line 460) and the header comment, and update `docs/wiki/cli-commands.md` (commit ce059a5).
 4. Web: add the route to the table at `server.rs:183-216` and the UI to `static/index.html`. Bump the cache name in `static/sw.js` when the UI changes (`docs/wiki/web-ui.md:260-261`).
-5. TUI: state in `tui/app.rs`, keys in `tui/term.rs`, data in `tui/data.rs`, painting in `tui/render.rs`.
+5. TUI: state in `tui/app.rs`, keys in `tui/term.rs`, data in `tui/data.rs`, geometry and the board in `tui/cockpit.rs`, the task window in `tui/modal.rs`, dispatch in `tui/render.rs`.
 6. Tests: add a file under `tests/`, following the one-file-per-phase pattern.
 7. Check with `make test`, `scripts/check-zero-deps.sh` and `cargo check`, then update `DECISIONS.md`.
 
