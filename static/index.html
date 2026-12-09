@@ -1001,6 +1001,44 @@ body {
 .dp-box .dp-err { color: var(--danger); min-height: 18px; }
 .dp-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+/* Status-move commit message: one field, blank allowed. The hint under it
+   spells out the log line a blank move writes, so "blank" is never a guess. */
+#commitMsgOverlay .palette.dp-box input[type=text] {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  background: #0c0d10;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  font-size: 13px;
+}
+#commitMsgOverlay .palette.dp-box input[type=text]:focus-visible {
+  outline: none;
+  border-color: rgba(124, 92, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+}
+/* iOS zooms the page on a focused input under 16px. */
+@media (max-width: 700px) {
+  #commitMsgOverlay .palette.dp-box input[type=text] { font-size: 16px; }
+}
+#commitMsgHint { font-size: 10.5px; color: #6c707a; margin: 7px 0 0; overflow-wrap: anywhere; }
+#commitMsgHint code { color: #a4a8b2; font-size: 10.5px; }
+
+/* The column's leader number (`Space 3` sends a card here). */
+.col-num {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  line-height: 1.7;
+  color: #6c707a;
+  letter-spacing: 0;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 5px;
+  padding: 0 4px;
+  margin-right: 7px;
+}
+
 /* Command palette */
 .palette-overlay {
   position: fixed;
@@ -1272,27 +1310,27 @@ body {
 <!-- Board view -->
 <div class="board" id="boardView">
   <div class="column" data-status="planning">
-    <div class="column-header">Planning <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 1 moves the selected card here">1</span>Planning <span class="count">0</span></div>
     <div class="card-list" id="planning"></div>
   </div>
   <div class="column" data-status="in-work">
-    <div class="column-header">In-Work <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 2 moves the selected card here">2</span>In-Work <span class="count">0</span></div>
     <div class="card-list" id="in-work"></div>
   </div>
   <div class="column" data-status="review">
-    <div class="column-header">Review <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 3 moves the selected card here">3</span>Review <span class="count">0</span></div>
     <div class="card-list" id="review"></div>
   </div>
   <div class="column" data-status="waiting-on">
-    <div class="column-header">Waiting-On <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 4 moves the selected card here">4</span>Waiting-On <span class="count">0</span></div>
     <div class="card-list" id="waiting-on"></div>
   </div>
   <div class="column" data-status="backlog">
-    <div class="column-header">Backlog <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 5 moves the selected card here">5</span>Backlog <span class="count">0</span></div>
     <div class="card-list" id="backlog"></div>
   </div>
   <div class="column" data-status="closed">
-    <div class="column-header">Closed <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 6 moves the selected card here">6</span>Closed <span class="count">0</span></div>
     <div class="card-list" id="closed"></div>
   </div>
 </div>
@@ -1484,6 +1522,20 @@ body {
   </div>
 </div>
 
+<!-- Status-move commit message: asked on every move between columns -->
+<div class="palette-overlay" id="commitMsgOverlay">
+  <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+    <h3 id="cmTitle">Commit message</h3>
+    <p id="cmSummary"></p>
+    <input type="text" id="commitMsgInput" placeholder="Why is it moving?" autocomplete="off" spellcheck="false">
+    <p id="commitMsgHint">Optional. Blank logs <code id="cmDefault"></code></p>
+    <div class="dp-actions">
+      <button class="btn btn-secondary" id="cmCancel">Cancel</button>
+      <button class="btn" id="cmOk">Move</button>
+    </div>
+  </div>
+</div>
+
 <!-- Help overlay -->
 <div class="help-overlay" id="helpOverlay">
   <div class="help-panel">
@@ -1494,7 +1546,9 @@ body {
       <tr><td>h</td><td>Focus previous column</td></tr>
       <tr><td>l</td><td>Focus next column</td></tr>
       <tr><td>Space h / Space l</td><td>Move card one column left / right (toward planning / closed)</td></tr>
+      <tr><td>Space 1 … Space 6</td><td>Move card straight to that column (1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed)</td></tr>
       <tr><td>Space d</td><td>Move card straight to Closed (one Undo step)</td></tr>
+      <tr><td>Enter / Esc</td><td>The commit-message dialog every status move opens: move (blank is fine) / cancel the move</td></tr>
       <tr><td>u</td><td>Undo the last card move</td></tr>
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Ctrl+L</td><td>Open first link on selected card</td></tr>
@@ -1522,6 +1576,7 @@ body {
   <span><kbd>j/k</kbd> move</span>
   <span><kbd>h/l</kbd> columns</span>
   <span><kbd>space h/l</kbd> status</span>
+  <span><kbd>space 1-6</kbd> column</span>
   <span><kbd>space d</kbd> close</span>
   <span><kbd>u</kbd> undo</span>
   <span><kbd>Enter</kbd> detail</span>
@@ -1561,6 +1616,11 @@ let zBuffer = false;
 let zBufferTimer = null;
 let dBuffer = false;
 let dBufferTimer = null;
+// The open status-move commit-message dialog: the pending resolve, and the
+// element that had focus before it opened (focus goes back there afterwards).
+let commitMsgResolve = null;
+let commitMsgPrevFocus = null;
+let commitMsgPrevKey = null; // the selected card's key, to refocus it after a re-render
 // Card moves made from this board (keys or drag), newest last: {key, from, to}.
 // `u` reverses the newest one. Kept in memory only, so a reload clears it.
 const moveUndo = [];
@@ -2367,6 +2427,16 @@ function setupEventListeners() {
   document.getElementById('searchInput').addEventListener('input', debounce(() => loadTasks().then(render), 300));
   document.getElementById('clearFilters').addEventListener('click', clearAllFilters);
 
+  // Status-move commit message: Move commits (blank included), Cancel and a
+  // click outside call the move off. Enter/Esc are in handleKeyboard.
+  document.getElementById('cmOk').addEventListener('click', () => {
+    resolveCommitMsg(document.getElementById('commitMsgInput').value);
+  });
+  document.getElementById('cmCancel').addEventListener('click', () => resolveCommitMsg(null));
+  document.getElementById('commitMsgOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) resolveCommitMsg(null);
+  });
+
   // Modal
   document.getElementById('modalClose').addEventListener('click', closeModal);
   document.getElementById('modalOverlay').addEventListener('click', e => {
@@ -2384,13 +2454,14 @@ function setupEventListeners() {
   ['editStatus', 'editPriority', 'editProject'].forEach(id => {
     document.getElementById(id).addEventListener('change', refreshSectionSummaries);
   });
-  document.getElementById('doneBtn').addEventListener('click', () => {
-    if (editingTask) {
-      updateTaskOnServer(editingTask, {status: 'closed'}).then(() => {
-        closeModal();
-        loadTasks().then(render);
-      });
-    }
+  document.getElementById('doneBtn').addEventListener('click', async () => {
+    if (!editingTask) return;
+    const task = tasks.find(t => t.task_key === editingTask);
+    const body = task && task.status === 'closed' ? {status: 'closed'} : await statusUpdateWithMessage(editingTask, 'closed');
+    if (!body) return; // dialog cancelled: the window stays open
+    await updateTaskOnServer(editingTask, body);
+    closeModal();
+    loadTasks().then(render);
   });
 
   // Log message: Enter logs, Shift+Enter inserts a line break. The box grows
@@ -2808,7 +2879,16 @@ async function saveModal() {
   };
   const pid = document.getElementById('editProject').value;
   if (pid) updates.project_id = parseInt(pid);
-  
+  // A status changed in this window is a card move like any other: it asks for
+  // the commit message before anything is written, and cancelling the dialog
+  // cancels the whole save so the move and its reason stay together.
+  const task = tasks.find(t => t.task_key === editingTask);
+  if (task && updates.status !== task.status) {
+    const body = await statusUpdateWithMessage(editingTask, updates.status);
+    if (!body) return;
+    if (body.message) updates.message = body.message;
+  }
+
   await updateTaskOnServer(editingTask, updates);
   closeModal();
   await loadTasks();
@@ -3513,6 +3593,19 @@ function handleNewCardForm(e) {
 // Keyboard navigation
 function handleKeyboard(e) {
   const modal = document.getElementById('modalOverlay');
+  // The status-move dialog owns the keyboard while it is open: Enter commits
+  // (an empty message included), Esc cancels the move, every other key types
+  // into its field and reaches nothing behind it.
+  if (document.getElementById('commitMsgOverlay').classList.contains('active')) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      resolveCommitMsg(null);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      resolveCommitMsg(document.getElementById('commitMsgInput').value);
+    }
+    return;
+  }
   // Escape always works, even while typing in an input, so the keyboard
   // can always get back to board navigation.
   if (e.key === 'Escape') {
@@ -3754,6 +3847,17 @@ function handleKeyboard(e) {
     leaderC = true;
     clearTimeout(leaderTimer);
     leaderTimer = setTimeout(() => { leaderC = false; }, 800);
+    return;
+  }
+
+  // <leader>1 .. <leader>6: move the selected card straight to that column
+  // (1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed). The
+  // number is shown in each column header so the mapping needs no memory.
+  if (leader && /^[1-6]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
+    e.preventDefault();
+    moveSelectedToColumn(Number(e.key) - 1);
+    leader = false;
+    if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
     return;
   }
 
@@ -4001,13 +4105,87 @@ function recordMove(key, from, to) {
   if (moveUndo.length > MOVE_UNDO_LIMIT) moveUndo.shift();
 }
 
+// ── Status moves: the commit message ───────────────────────────────────
+// Every move from one column to another — Space h/l, Space d, Space 1..6, a
+// drag, or a status changed in the task window — asks for a commit message
+// first. The message says why the card moved and is appended to the log line
+// the move writes. It may be left blank: the prompt is the requirement, not
+// the text, and a blank move is logged with the plain "update status to
+// <Column>" wording, exactly what the server writes for an unnamed edit.
+function statusMoveMessage(key, to, reason) {
+  const base = `edit ${key}; update status to ${STATUS_LABELS[to] || to}`;
+  return reason ? base + ': ' + reason : base;
+}
+
+// Resolves with the message text (may be ''), or null when the dialog was
+// cancelled and the card must not move.
+function askCommitMessage(key, to) {
+  return new Promise(resolve => {
+    commitMsgResolve = resolve;
+    commitMsgPrevFocus = document.activeElement;
+    commitMsgPrevKey = key;
+    const task = tasks.find(t => t.task_key === key);
+    const from = task ? task.status : '';
+    document.getElementById('cmSummary').textContent =
+      `${key}: ${STATUS_LABELS[from] || from || '?'} → ${STATUS_LABELS[to] || to}`;
+    document.getElementById('cmDefault').textContent = statusMoveMessage(key, to, '');
+    const input = document.getElementById('commitMsgInput');
+    input.value = '';
+    document.getElementById('commitMsgOverlay').classList.add('active');
+    input.focus();
+  });
+}
+
+// Close the dialog: value null cancels, anything else is the message.
+function resolveCommitMsg(value) {
+  const overlay = document.getElementById('commitMsgOverlay');
+  if (!overlay.classList.contains('active')) return;
+  overlay.classList.remove('active');
+  const r = commitMsgResolve;
+  const prev = commitMsgPrevFocus;
+  const prevKey = commitMsgPrevKey;
+  commitMsgResolve = null;
+  commitMsgPrevFocus = null;
+  commitMsgPrevKey = null;
+  // A live refresh can replace the card under the focus while the dialog is
+  // open, so fall back to the card's key when the old element is gone.
+  let target = prev && document.contains(prev) ? prev : null;
+  if (!target && prevKey) target = document.querySelector(`.card[data-key="${prevKey}"]`);
+  if (target && target.focus) target.focus({ preventScroll: true });
+  if (r) r(value);
+}
+
+// The body a status move sends: always the status, plus the composed log
+// message when there is a reason. null = the dialog was cancelled.
+async function statusUpdateWithMessage(key, to) {
+  const reason = await askCommitMessage(key, to);
+  if (reason === null) return null;
+  const text = String(reason || '').trim();
+  const body = { status: to };
+  if (text) body.message = statusMoveMessage(key, to, text);
+  return body;
+}
+
 // Status writes are serialized, so a fast second move cannot be overtaken by
 // the first (two fetches committing out of order would leave the card in the
 // intermediate column).
 let statusWrite = Promise.resolve();
-function queueStatusWrite(key, status) {
-  statusWrite = statusWrite.catch(() => {}).then(() => updateTaskOnServer(key, {status}));
+function queueStatusWrite(key, body) {
+  statusWrite = statusWrite.catch(() => {}).then(() => updateTaskOnServer(key, body));
   return statusWrite;
+}
+
+// Move a card to `to` after asking why. Resolves true when the card moved.
+async function moveCardTo(key, to) {
+  const task = tasks.find(t => t.task_key === key);
+  if (!task || task.status === to) return false;
+  const body = await statusUpdateWithMessage(key, to);
+  if (!body) return false;
+  recordMove(key, task.status, to);
+  await queueStatusWrite(key, body);
+  await loadTasks();
+  render();
+  return true;
 }
 
 // Move the selected card one column. Returns the status it left, or null when
@@ -4019,10 +4197,23 @@ function shiftStatus(dir) {
   const currentIdx = STATUS_ORDER.indexOf(task.status);
   const newIdx = Math.max(0, Math.min(STATUS_ORDER.length - 1, currentIdx + dir));
   if (newIdx === currentIdx) return null;
-  const to = STATUS_ORDER[newIdx];
-  recordMove(task.task_key, task.status, to);
-  queueStatusWrite(task.task_key, to).then(() => loadTasks().then(render));
+  moveCardTo(task.task_key, STATUS_ORDER[newIdx]);
   return task.status;
+}
+
+// Space 1..6: move the selected card straight to that column. The columns are
+// numbered left to right and each header shows its number.
+function moveSelectedToColumn(idx) {
+  const key = activeCard?.key;
+  const to = STATUS_ORDER[idx];
+  if (!key || !to) return;
+  const task = tasks.find(t => t.task_key === key);
+  if (!task) return;
+  if (task.status === to) {
+    showCopyToast(key + ' is already in ' + STATUS_LABELS[to]);
+    return;
+  }
+  moveCardTo(key, to);
 }
 
 // Space d: send the selected card straight to Closed, recorded as one move
@@ -4032,8 +4223,7 @@ function moveSelectedToClosed() {
   const key = activeCard.key;
   const task = tasks.find(t => t.task_key === key);
   if (!task || task.status === 'closed') return;
-  recordMove(key, task.status, 'closed');
-  queueStatusWrite(key, 'closed').then(() => loadTasks().then(render));
+  moveCardTo(key, 'closed');
 }
 
 // u: undo the newest card move made from this board. Moves made by an agent,
@@ -4042,7 +4232,7 @@ function undoLastMove() {
   const move = moveUndo.pop();
   if (!move) { showCopyToast('Nothing to undo'); return; }
   activeCard = {key: move.key};
-  queueStatusWrite(move.key, move.from).then(res => {
+  queueStatusWrite(move.key, {status: move.from}).then(res => {
     if (!res || res.error) {
       moveUndo.push(move); // keep it so `u` can try again
       showCopyToast('Could not undo ' + move.key);
@@ -4684,14 +4874,12 @@ const CardDragDrop = (() => {
 
     // Compute target rect: approximate slot in target column
     const targetRect = computeTargetRect(colList);
+    // The key survives reset(); the drop path then asks for the commit message
+    // like every other status move, and a cancelled dialog leaves the card put.
+    const droppedKey = state.sourceKey;
     animateGhostToRect(targetRect, () => {
-      // API call. A drop is a card move like `d`/`U`, so `u` can undo it.
-      const task = tasks.find(t => t.task_key === state.sourceKey);
-      if (task) recordMove(state.sourceKey, task.status, targetStatus);
-      queueStatusWrite(state.sourceKey, targetStatus).then(() => {
-        reset();
-        loadTasks().then(render);
-      });
+      reset();
+      moveCardTo(droppedKey, targetStatus);
     });
   }
 

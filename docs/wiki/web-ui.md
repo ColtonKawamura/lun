@@ -63,8 +63,18 @@ Five columns, left to right — the task statuses:
 - **Drag a link onto a card** (a URL from a browser tab, or a link from any app) to save it on that task. A Mail message goes through its `.eml` file: save it to the Desktop from Mail, then drop that file on the card. The card highlights while you drag over it, and the drag's plain text becomes the label. See [Attachments & Links](attachments-links.md#dragging-a-link-onto-a-card)
 - Click a card (or focus it and press `Enter`) to open the details modal
 - Drag a card to another column to change its status; `Space h` / `Space l`
-  shift the focused card one column left/right; `x` archives it (Undo toast);
-  to set a card to Closed use the **Close** button in its window, or `Space d`
+  shift the focused card one column left/right; `Space 1` … `Space 6` send it
+  straight to that column (each header shows its number); `x` archives it (Undo
+  toast); to set a card to Closed use the **Close** button in its window, or
+  `Space d`. **Every one of these moves opens a `Commit message` dialog first**:
+  type why the card is moving and press `Enter` (or click **Move**), or leave it
+  blank — the prompt is required, the text is not. `Esc`, **Cancel** or a click
+  outside calls the move off and the card stays where it was. The reason is
+  appended to the log line, so the card's history reads
+  `edit T-xxxx; update status to Review: ready for Colton to read the change`;
+  a blank answer logs the plain `edit T-xxxx; update status to Review`.
+  Changing the status in the task window and pressing **Save** (or **Close**)
+  asks the same question, and cancelling there saves nothing at all.
 - The filter bar (`f`) filters by project, status, priority, scope and text
 - **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save and Close). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
 - **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `Space d` on the board.)
@@ -164,14 +174,16 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `i`: Insert mode (focus input)
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
 - `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line
-- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field)
+- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). A status changed in the Details section asks for the same commit message the board's moves ask for; cancelling it saves nothing
 
 ### Card View
 - `j` / `ArrowDown`: Next card
 - `k` / `ArrowUp`: Previous card
 - `h` / `l`: Focus the previous/next column (focus only; the card does not move)
 - `Space h` / `Space l`: Move the card one column left/right (toward planning/closed). Space is the leader key; press Space, then `h` or `l` within 0.8 s
+- `Space 1` … `Space 6`: Move the card straight to that column — 1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed. The number sits in each column header, so the mapping is on screen
 - `Space d`: Move the card straight to Closed, recorded as one move so a single `u` returns it to the status it came from
+- Every status move above (a drag too) opens the **Commit message** dialog: `Enter` or **Move** commits, an empty message is fine, and `Esc` / **Cancel** cancels the move. `u` (undo) never asks
 - `u`: Undo the newest card move made from this browser tab (a key move or a drag), one step per press, 50 moves deep. The list is in memory only: moves made by the CLI, an agent or another tab are not in it, and a reload clears it
 - `Enter`: Open card
 - `Esc`: Close modal
