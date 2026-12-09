@@ -58,8 +58,14 @@ pub struct ModalLayout {
 }
 
 pub fn layout(area: Rect, _app: &App) -> ModalLayout {
-    let w = 100u16.min(area.width.saturating_sub(2)).max(20);
-    let h = 46u16.min(area.height.saturating_sub(2)).max(8);
+    let w = 100u16
+        .min(area.width.saturating_sub(2))
+        .max(20)
+        .min(area.width);
+    let h = 46u16
+        .min(area.height.saturating_sub(2))
+        .max(8)
+        .min(area.height);
     let rect = Rect::new(
         area.left() + (area.width.saturating_sub(w)) / 2,
         area.top() + (area.height.saturating_sub(h)) / 2,
@@ -234,7 +240,7 @@ pub fn paint_modal(buf: &mut Buffer, area: Rect, app: &App) {
     let mut right = l.rect.right().saturating_sub(2);
     let mut button = |text: &str, style: Style, right: &mut u16, buf: &mut Buffer| {
         let w = str_width(text) as u16 + 2;
-        if *right < l.rect.left() + 4 {
+        if *right < l.rect.left() + 3 + w {
             return;
         }
         *right = right.saturating_sub(w);
@@ -246,14 +252,20 @@ pub fn paint_modal(buf: &mut Buffer, area: Rect, app: &App) {
     button("Delete task", t::button_danger_style(), &mut right, buf);
     button("Close task", t::button_secondary_style(), &mut right, buf);
     button("Save", t::button_style(), &mut right, buf);
-    put(
-        buf,
-        l.rect,
-        l.rect.left() + 2,
-        footer_y,
-        "ctrl-s save · c close · ctrl-d delete · esc close",
-        Style::default().fg(t::MUTED).bg(t::BG_CARD),
-    );
+    // The key hint only gets the room left of the buttons, so it can never
+    // print over their labels on a narrow terminal.
+    let hint = "ctrl-s save · c close · ctrl-d delete · esc close";
+    let avail = right.saturating_sub(l.rect.left() + 3);
+    if avail >= 8 {
+        put(
+            buf,
+            l.rect,
+            l.rect.left() + 2,
+            footer_y,
+            &truncate(hint, avail),
+            Style::default().fg(t::MUTED).bg(t::BG_CARD),
+        );
+    }
 }
 
 fn paint_row(
@@ -333,8 +345,11 @@ fn paint_row(
                 let m = app.modal.as_ref().unwrap();
                 let e = m.field_edit.as_ref().unwrap();
                 let text = format!(" {}▌ ", e.buffer);
+                let avail = width.saturating_sub(11).max(1) as usize;
+                // Keep the caret visible when the value outgrows the field.
+                let text = tail_columns(&text, avail);
                 let w = str_width(&text) as u16;
-                let r = Rect::new(value_x, y, w.min(width.saturating_sub(11)), 1);
+                let r = Rect::new(value_x, y, w, 1);
                 fill(buf, r, Style::default().fg(t::TEXT).bg(t::BG_TERTIARY));
                 put(
                     buf,
@@ -379,7 +394,7 @@ fn paint_row(
                 put(
                     buf,
                     body,
-                    x + width.saturating_sub(10),
+                    x + width.saturating_sub(14),
                     y,
                     "o open · d del",
                     Style::default().fg(t::MUTED).bg(bg),
@@ -471,7 +486,7 @@ fn paint_row(
                 put(
                     buf,
                     body,
-                    x + width.saturating_sub(10),
+                    x + width.saturating_sub(14),
                     y,
                     "o open · d del",
                     Style::default().fg(t::MUTED).bg(bg),
@@ -556,9 +571,9 @@ fn paint_row(
                     body,
                     x + 9,
                     y,
-                    &format!(
-                        "{} → {}",
-                        pr.source_branch, pr.target_branch
+                    &truncate(
+                        &format!("{} → {}", pr.source_branch, pr.target_branch),
+                        width.saturating_sub(18),
                     ),
                     Style::default().fg(t::TEXT).bg(bg),
                 );
@@ -576,6 +591,30 @@ fn paint_row(
         }
         RowKind::Blank => {}
     }
+}
+
+/// The last `width` columns of `text`, prefixed with an ellipsis when cut.
+fn tail_columns(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    if str_width(text) <= width {
+        return text.to_string();
+    }
+    let mut out: Vec<char> = Vec::new();
+    let mut used = 0usize;
+    for ch in text.chars().rev() {
+        let cw = str_width(ch.encode_utf8(&mut [0u8; 4]));
+        if used + cw + 1 > width {
+            break;
+        }
+        out.push(ch);
+        used += cw;
+    }
+    out.reverse();
+    let mut s = String::from("…");
+    s.extend(out);
+    s
 }
 
 fn row_is_label(kind: &RowKind) -> bool {
@@ -846,12 +885,14 @@ pub fn focused_row_offset(app: &App) -> Option<u16> {
 }
 
 fn matches_stop(app: &App, modal: &crate::tui::app::TaskModal, kind: &RowKind) -> bool {
-    let _ = app;
     match modal.stop() {
         Some(ModalStop::Section(s)) => matches!(kind, RowKind::Section(x) if *x == s),
         Some(ModalStop::Field(f)) => matches!(kind, RowKind::Field(g) if *g == f),
         Some(ModalStop::LinkRow(i)) => matches!(kind, RowKind::LinkRow(x) if *x == i),
-        Some(ModalStop::Notes) => matches!(kind, RowKind::NoteLine(_)),
+        Some(ModalStop::Notes) => {
+            let cursor = modal.notes_cursor.min(app.notes_draft.len());
+            matches!(kind, RowKind::NoteLine(i) if *i == app.notes_draft[..cursor].matches('\n').count())
+        }
         Some(ModalStop::LogComposer) => matches!(kind, RowKind::LogCompose),
         None => false,
     }
@@ -860,4 +901,16 @@ fn matches_stop(app: &App, modal: &crate::tui::app::TaskModal, kind: &RowKind) -
 /// Wraps `text` for the modal body width.
 pub fn modal_wrap(text: &str, width: u16) -> Vec<String> {
     wrap(text, width, 4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tail_columns_keeps_the_caret_end() {
+        assert_eq!(tail_columns("abc", 5), "abc");
+        assert_eq!(tail_columns("abcdef", 5), "…cdef");
+        assert_eq!(tail_columns("abcdef", 1), "…");
+    }
 }

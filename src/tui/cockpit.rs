@@ -44,7 +44,7 @@ pub fn put(buf: &mut Buffer, area: Rect, x: u16, y: u16, text: &str, style: Styl
     let mut used = 0usize;
     for ch in text.chars() {
         let w = str_width(ch.encode_utf8(&mut [0u8; 4]));
-        if cx + (w as u16) > area.right() {
+        if cx >= area.right() || cx + (w as u16) > area.right() {
             break;
         }
         if cx >= area.left() {
@@ -115,6 +115,19 @@ pub fn wrap(text: &str, width: u16, max_lines: usize) -> Vec<String> {
     if text.is_empty() || max_lines == 0 {
         return Vec::new();
     }
+    let mut lines = wrap_all(text, width);
+    if lines.len() > max_lines {
+        // Only a real overflow gets the ellipsis; an exact fit is left alone.
+        lines.truncate(max_lines);
+        if let Some(last) = lines.last_mut() {
+            while str_width(last) + 1 > width && last.pop().is_some() {}
+            last.push('…');
+        }
+    }
+    lines
+}
+
+fn wrap_all(text: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut cur_w = 0usize;
@@ -132,14 +145,11 @@ pub fn wrap(text: &str, width: u16, max_lines: usize) -> Vec<String> {
             if !cur.is_empty() {
                 lines.push(std::mem::take(&mut cur));
                 cur_w = 0;
-                if lines.len() == max_lines {
-                    break;
-                }
             }
             if ww > width {
                 // Break a long token across lines.
                 let mut rest = word.to_string();
-                while !rest.is_empty() && lines.len() < max_lines {
+                while !rest.is_empty() {
                     let mut take = String::new();
                     let mut take_w = 0usize;
                     for ch in rest.chars() {
@@ -159,9 +169,6 @@ pub fn wrap(text: &str, width: u16, max_lines: usize) -> Vec<String> {
                         cur_w = take_w;
                     } else {
                         lines.push(take);
-                        if lines.len() == max_lines {
-                            break;
-                        }
                     }
                 }
             } else {
@@ -170,19 +177,8 @@ pub fn wrap(text: &str, width: u16, max_lines: usize) -> Vec<String> {
             }
         }
     }
-    if !cur.is_empty() && lines.len() < max_lines {
+    if !cur.is_empty() {
         lines.push(cur);
-    }
-    if lines.len() == max_lines {
-        // Did we drop anything? Compare consumed text length as a cheap check.
-        let consumed: usize = lines.iter().map(|l| l.len()).sum::<usize>();
-        let total = text.trim().len();
-        if consumed < total {
-            if let Some(last) = lines.last_mut() {
-                while str_width(last) + 1 > width && last.pop().is_some() {}
-                last.push('…');
-            }
-        }
     }
     lines
 }
@@ -441,7 +437,7 @@ pub fn layout(area: Rect, app: &App) -> BoardLayout {
             col_w.saturating_sub(2),
             board.height.saturating_sub(2),
         );
-        let inner_w = content.width.saturating_sub(2); // card border + padding
+        let inner_w = content.width.saturating_sub(4); // borders + one-cell side padding
         let mut cards = Vec::new();
         let mut y = content.top() as i32 - app.col_scroll[col] as i32;
         // The inline new-card box sits above the list, like the web's form.
@@ -1000,7 +996,12 @@ fn paint_board(buf: &mut Buffer, l: &BoardLayout, app: &App) {
                 3.min(column.content.bottom().saturating_sub(top)),
             );
             draw_box(buf, box_rect, t::ACCENT, t::BG_CARD);
-            let inner = Rect::new(box_rect.left() + 2, top + 1, box_rect.width.saturating_sub(1), 1);
+            let inner = Rect::new(
+                box_rect.left() + 2,
+                top + 1,
+                box_rect.width.saturating_sub(4),
+                1,
+            );
             let text = if draft.title.is_empty() {
                 "New task title…".to_string()
             } else {
@@ -1019,16 +1020,28 @@ fn paint_board(buf: &mut Buffer, l: &BoardLayout, app: &App) {
                 },
             );
         }
-        // Cards, clipped to the column's content area.
+        // Cards, clipped to the column's content area. The draft box owns its
+        // three rows, so scrolled cards never paint over it.
+        let draft_top = app
+            .new_card
+            .as_ref()
+            .filter(|n| n.status == column.col)
+            .map(|_| {
+                (column.content.top() as i32 - app.col_scroll[column.col] as i32)
+                    .clamp(column.content.top() as i32, column.content.bottom() as i32)
+            });
         for card in &column.cards {
             let Some(task) = app.data.tasks.get(card.index) else {
                 continue;
             };
-            let inner_w = column.content.width.saturating_sub(2);
+            let inner_w = column.content.width.saturating_sub(4);
             let content = card_content(app, task, inner_w);
             for line in 0..card_height(&content) {
                 let y = card.top + line as i32;
                 if y < column.content.top() as i32 || y >= column.content.bottom() as i32 {
+                    continue;
+                }
+                if draft_top.is_some_and(|top| y >= top && y < top + 3) {
                     continue;
                 }
                 let visible = Rect::new(column.content.left(), y as u16, column.content.width, 1);
@@ -1377,13 +1390,13 @@ pub fn hits(area: Rect, app: &App) -> Vec<Hit> {
                 rect: Rect::new(right, rect.top(), w, 1),
                 action: HitAction::Header(HeaderButton::DeleteProject),
             });
-            right -= 1;
+            right = right.saturating_sub(1);
         }
     }
-    for (w, action, text) in [
-        (12u16, HeaderButton::NewProject, "Project"),
-        (9, HeaderButton::NewCard, "New"),
-        (13, HeaderButton::List, "seg"),
+    for (w, action) in [
+        (12u16, HeaderButton::NewProject),
+        (9, HeaderButton::NewCard),
+        (13, HeaderButton::List),
     ] {
         if right >= rect.left() + w {
             right -= w;
@@ -1391,17 +1404,19 @@ pub fn hits(area: Rect, app: &App) -> Vec<Hit> {
                 rect: Rect::new(right, rect.top(), w, 1),
                 action: HitAction::Header(action),
             });
-            right -= 1;
+            right = right.saturating_sub(1);
         }
-        let _ = text;
     }
-    // The project chip.
-    let chip_x = rect.left() + 1 + 2 + 4 + 1 + 32 + 1 + 2; // approx, recomputed in paint
-    let _ = chip_x;
-    out.push(Hit {
-        rect: Rect::new(rect.left() + 3, rect.top(), 40, 1),
-        action: HitAction::Header(HeaderButton::ProjectPicker),
-    });
+    // The project chip, clipped so it never covers the buttons on narrow
+    // terminals (the picker is pushed last and wins overlaps).
+    let chip_left = rect.left() + 3;
+    let chip_right = right.min(rect.right());
+    if chip_right > chip_left + 1 {
+        out.push(Hit {
+            rect: Rect::new(chip_left, rect.top(), chip_right - chip_left, 1),
+            action: HitAction::Header(HeaderButton::ProjectPicker),
+        });
+    }
     // Filter widgets.
     if l.filter_y > l.rule_y {
         let y = l.filter_y;
@@ -1446,10 +1461,19 @@ pub fn hits(area: Rect, app: &App) -> Vec<Hit> {
                 action: HitAction::Column(column.col),
             });
             for card in &column.cards {
-                let visible = card.rect.intersection(column.content);
-                if visible.height > 0 {
+                // Measure against the card's true i32 top so a card scrolled
+                // fully above the column cannot claim the top rows.
+                let top = card.top.max(column.content.top() as i32);
+                let bottom = (card.top + card.rect.height as i32)
+                    .min(column.content.bottom() as i32);
+                if bottom > top {
                     out.push(Hit {
-                        rect: visible,
+                        rect: Rect::new(
+                            column.content.left(),
+                            top as u16,
+                            column.content.width,
+                            (bottom - top) as u16,
+                        ),
                         action: HitAction::Task(card.index),
                     });
                 }
@@ -1697,4 +1721,41 @@ pub fn paint_delete_dialog(buf: &mut Buffer, area: Rect, app: &App) {
         "j/k choose · enter confirm · esc cancel",
         Style::default().fg(t::MUTED).bg(t::BG_CARD),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wrap_exact_fit_keeps_every_character() {
+        assert_eq!(wrap("hello world", 5, 2), vec!["hello", "world"]);
+        assert_eq!(wrap("aa bb", 2, 2), vec!["aa", "bb"]);
+        assert_eq!(wrap("one two", 7, 2), vec!["one two"]);
+    }
+
+    #[test]
+    fn wrap_only_marks_a_real_overflow() {
+        let lines = wrap("one two three four", 7, 2);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[1].ends_with('…'), "{lines:?}");
+        let long = wrap("abcdefghij", 4, 2);
+        assert_eq!(long.len(), 2);
+        assert!(long[1].ends_with('…'), "{long:?}");
+    }
+
+    #[test]
+    fn card_text_fits_the_painted_width() {
+        // A card's inner text area is its content width minus borders and the
+        // one-cell side padding, in both wrapping and painting.
+        for col_w in 12u16..60 {
+            let content_w = col_w.saturating_sub(2);
+            let text_w = content_w.saturating_sub(4);
+            let line = wrap("a title made of several words", text_w, 3);
+            for l in line {
+                assert!(str_width(&l) <= text_w as usize, "col_w={col_w} l={l}");
+                assert_eq!(truncate(&l, text_w), l, "col_w={col_w} l={l}");
+            }
+        }
+    }
 }

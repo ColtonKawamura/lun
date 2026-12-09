@@ -2965,7 +2965,7 @@ impl App {
             else {
                 continue;
             };
-            let inner_w = column.content.width.saturating_sub(2);
+            let inner_w = column.content.width.saturating_sub(4);
             let heights: Vec<u16> = cols[col]
                 .iter()
                 .filter_map(|&i| self.data.tasks.get(i))
@@ -3519,7 +3519,12 @@ impl App {
             (ModalStop::Section(s), crate::tui::modal::RowKind::Section(x)) => s == *x,
             (ModalStop::Field(f), crate::tui::modal::RowKind::Field(g)) => f == *g,
             (ModalStop::LinkRow(i), crate::tui::modal::RowKind::LinkRow(x)) => i == *x,
-            (ModalStop::Notes, crate::tui::modal::RowKind::NoteLine(_)) => true,
+            (ModalStop::Notes, crate::tui::modal::RowKind::NoteLine(i)) => {
+                // Only the line holding the notes cursor is "focused", so the
+                // highlight follows the caret instead of lighting every line.
+                let cursor = m.notes_cursor.min(self.notes_draft.len());
+                *i == self.notes_draft[..cursor].matches('\n').count()
+            }
             (ModalStop::LogComposer, crate::tui::modal::RowKind::LogCompose) => true,
             _ => false,
         }
@@ -4214,7 +4219,7 @@ impl App {
                         && y < column.rect.bottom()
                     {
                         let col = column.col;
-                        let inner_w = column.content.width.saturating_sub(2);
+                        let inner_w = column.content.width.saturating_sub(4);
                         let total = crate::tui::cockpit::column_stack_height(self, col, inner_w);
                         let max = total.saturating_sub(column.content.height);
                         self.col_scroll[col] = (self.col_scroll[col] as i32 + dir)

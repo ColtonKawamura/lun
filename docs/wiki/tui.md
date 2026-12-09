@@ -113,6 +113,20 @@ fallback, ready to paste into your browser. This matches the web board: the
 `hermes://open/...` link is resolved by software on your computer, not by the
 board's host.
 
+### Delete
+
+Permanent deletion runs the same CLI commands from the palette (they ask
+`[y/N]`, then for a commit message):
+
+```sh
+rm task T-7dqs                           # permanently delete a task
+rm proj P-7dqs --move-to "Other project" # delete a project, moving its tasks
+rm proj P-7dqs --cascade --yes           # delete the project and its tasks too
+```
+
+`x` on a card (or `task archive`) hides a task instead; `u` restores the last
+archived card. `P-000 Unassigned` cannot be deleted.
+
 ## Command palette
 
 `/` or `:` opens the CLI command line; context defaults still apply:
