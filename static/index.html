@@ -1528,7 +1528,7 @@ body {
     <h3 id="cmTitle">Commit message</h3>
     <p id="cmSummary"></p>
     <input type="text" id="commitMsgInput" placeholder="Why is it moving?" autocomplete="off" spellcheck="false">
-    <p id="commitMsgHint">Optional. Blank logs <code id="cmDefault"></code></p>
+    <p id="commitMsgHint">Text optional; blank logs <code id="cmDefault"></code></p>
     <div class="dp-actions">
       <button class="btn btn-secondary" id="cmCancel">Cancel</button>
       <button class="btn" id="cmOk">Move</button>
@@ -1659,6 +1659,7 @@ async function loadBoardDir() {
 (async function init() {
   loadBoardDir();
   populateStaticFilters();
+  paintColumnNumbers();
   await loadProjects();
   await loadTasks();
   render();
@@ -2106,6 +2107,18 @@ function render() {
   if (currentView === 'board') renderBoard();
   else renderList();
   updateUrlParams();
+}
+
+// The number in a column header is the leader digit for `Space 1`..`Space 6`.
+// Both come from STATUS_ORDER, so the header and the key map cannot drift.
+function paintColumnNumbers() {
+  STATUS_ORDER.forEach((status, i) => {
+    const col = document.querySelector(`.column[data-status="${status}"]`);
+    const num = col ? col.querySelector('.col-num') : null;
+    if (!num) return;
+    num.textContent = String(i + 1);
+    num.title = `Space ${i + 1} moves the selected card here`;
+  });
 }
 
 function renderBoard() {
@@ -2881,12 +2894,15 @@ async function saveModal() {
   if (pid) updates.project_id = parseInt(pid);
   // A status changed in this window is a card move like any other: it asks for
   // the commit message before anything is written, and cancelling the dialog
-  // cancels the whole save so the move and its reason stay together.
+  // cancels the whole save so the move and its reason stay together. The log
+  // line names every field this save changes, then the reason.
   const task = tasks.find(t => t.task_key === editingTask);
   if (task && updates.status !== task.status) {
-    const body = await statusUpdateWithMessage(editingTask, updates.status);
-    if (!body) return;
-    if (body.message) updates.message = body.message;
+    const reason = await askCommitMessage(editingTask, updates.status);
+    if (reason === null) return;
+    const text = String(reason || '').trim();
+    const what = changedFieldMessage(task, updates);
+    updates.message = `edit ${editingTask}; ${what.join('; ')}` + (text ? ': ' + text : '');
   }
 
   await updateTaskOnServer(editingTask, updates);
@@ -3597,12 +3613,16 @@ function handleKeyboard(e) {
   // (an empty message included), Esc cancels the move, every other key types
   // into its field and reaches nothing behind it.
   if (document.getElementById('commitMsgOverlay').classList.contains('active')) {
+    // An IME is composing: Enter and Escape belong to the input method.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       resolveCommitMsg(null);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      resolveCommitMsg(document.getElementById('commitMsgInput').value);
+      // A keyboard user who tabbed to Cancel means Cancel, not Move.
+      if (document.activeElement && document.activeElement.id === 'cmCancel') resolveCommitMsg(null);
+      else resolveCommitMsg(document.getElementById('commitMsgInput').value);
     }
     return;
   }
@@ -3939,6 +3959,9 @@ function handleKeyboard(e) {
     focusCard(cards, idx, -1);
   } else if (e.key === 'h') {
     if (leader) {
+        // The move focuses the dialog's field, so the key itself must not be
+        // typed into it (the browser inserts unprevented characters there).
+        e.preventDefault();
         if (activeCard?.key) {
             shiftStatus(-1);
         }
@@ -3949,6 +3972,7 @@ function handleKeyboard(e) {
     moveCardLeft();
   } else if (e.key === 'l') {
     if (leader) {
+        e.preventDefault();
         if (activeCard?.key) {
             shiftStatus(1);
         }
@@ -4117,9 +4141,29 @@ function statusMoveMessage(key, to, reason) {
   return reason ? base + ': ' + reason : base;
 }
 
+// The fields a task-window save changes, in the order and wording the server's
+// `default_edit_message` uses (src/db.rs), so a reason joins that log line
+// instead of swallowing the other changes made in the same save.
+function changedFieldMessage(task, updates) {
+  const what = [];
+  if (updates.title !== task.title) what.push('update title');
+  if (updates.project_id !== undefined && updates.project_id !== task.project_id) what.push('update project');
+  if (updates.status !== task.status) what.push(`update status to ${STATUS_LABELS[updates.status] || updates.status}`);
+  if (updates.priority !== task.priority) what.push(`update priority to ${updates.priority}`);
+  const assignee = updates.assignee || null;
+  if (assignee !== (task.assignee || null)) what.push(assignee ? `update assignee to ${assignee}` : 'clear assignee');
+  if ((updates.scope || null) !== (task.scope || null)) what.push('update scope');
+  if ((updates.notes || '') !== (task.notes || '')) what.push('update note');
+  return what;
+}
+
 // Resolves with the message text (may be ''), or null when the dialog was
 // cancelled and the card must not move.
 function askCommitMessage(key, to) {
+  // One dialog at a time: a second move asking while another dialog is open
+  // (the drop animation finishing under a key move) cancels the earlier one
+  // instead of silently replacing its resolver and losing that move.
+  if (commitMsgResolve) resolveCommitMsg(null);
   return new Promise(resolve => {
     commitMsgResolve = resolve;
     commitMsgPrevFocus = document.activeElement;
@@ -4148,8 +4192,9 @@ function resolveCommitMsg(value) {
   commitMsgPrevFocus = null;
   commitMsgPrevKey = null;
   // A live refresh can replace the card under the focus while the dialog is
-  // open, so fall back to the card's key when the old element is gone.
-  let target = prev && document.contains(prev) ? prev : null;
+  // open, so fall back to the card's key when the old element is gone. A body
+  // focus is no focus: fall through to the card too.
+  let target = prev && prev !== document.body && document.contains(prev) ? prev : null;
   if (!target && prevKey) target = document.querySelector(`.card[data-key="${prevKey}"]`);
   if (target && target.focus) target.focus({ preventScroll: true });
   if (r) r(value);
@@ -4181,15 +4226,21 @@ async function moveCardTo(key, to) {
   if (!task || task.status === to) return false;
   const body = await statusUpdateWithMessage(key, to);
   if (!body) return false;
-  recordMove(key, task.status, to);
+  // Another writer can move the card while the dialog is open, so the undo
+  // entry records where the card actually is now, not where it was.
+  const current = tasks.find(t => t.task_key === key);
+  const from = current ? current.status : task.status;
+  if (from === to) return false;
+  recordMove(key, from, to);
   await queueStatusWrite(key, body);
   await loadTasks();
   render();
   return true;
 }
 
-// Move the selected card one column. Returns the status it left, or null when
-// nothing moved (no card selected, or already at the end of the board).
+// Move the selected card one column. Returns the status it is moving away from,
+// or null when no move is possible (no card selected, or the end of the board);
+// the commit-message dialog can still cancel the move after this returns.
 function shiftStatus(dir) {
   if (!activeCard?.key) return null;
   const task = tasks.find(t => t.task_key === activeCard.key);
