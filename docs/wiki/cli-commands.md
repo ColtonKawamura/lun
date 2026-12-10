@@ -324,7 +324,9 @@ lun pr merge PR-001
 ## Search
 
 ### `lun grep "<text>"`
-Search across projects, tasks, and logs.
+Search across projects, tasks, and logs — the CLI counterpart of the board's
+`Space f g`: task titles, notes, labels and branch, plus every log message.
+Archived tasks are included (the board finders leave them out).
 ```sh
 lun grep "bug fix"
 lun grep "$F=ma$"
