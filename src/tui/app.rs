@@ -288,6 +288,11 @@ pub enum PickerKind {
     FieldStatus,
     FieldPriority,
     FieldProject,
+    /// `Space f f`: live fuzzy match over task titles (and keys).
+    TaskFinder,
+    /// `Space f g`: live search inside every card (notes, logs, links,
+    /// attachments, labels, branch).
+    TextFinder,
 }
 
 #[derive(Debug, Clone)]
@@ -1858,16 +1863,16 @@ impl App {
         self.pending_space_c = false;
     }
 
-    pub fn open_task_project_finder(&mut self) {
-        self.open_palette();
-        self.palette_query = "status ".to_string();
-        self.palette_selected = 0;
+    /// `Space f f`: a live picker over card titles (and keys), fuzzy-matched
+    /// as you type. Enter opens the card's task window.
+    pub fn open_task_finder(&mut self) {
+        self.open_picker(PickerKind::TaskFinder);
     }
 
-    pub fn open_log_finder(&mut self) {
-        self.open_palette();
-        self.palette_query = "grep ".to_string();
-        self.palette_selected = 0;
+    /// `Space f g`: a live picker over everything inside a card (notes, logs,
+    /// links, attachments, labels, branch). Enter opens the card.
+    pub fn open_text_finder(&mut self) {
+        self.open_picker(PickerKind::TextFinder);
     }
 
     /// Append a typed character to the palette query; clamp selection.
@@ -2809,6 +2814,12 @@ impl App {
     /// Called by the event loop about once a second. Refreshes the snapshot
     /// when another process (an agent, the web board) wrote to the database.
     pub fn live_tick(&mut self) {
+        // A picker owns a focused, typed query; reloading the snapshot under
+        // it would reorder matches mid-word. The first tick after it closes
+        // picks up whatever changed, because the version is not consumed here.
+        if self.picker.is_some() {
+            return;
+        }
         let Some(lun) = self.lun.as_ref() else {
             return;
         };
@@ -3253,6 +3264,8 @@ impl App {
             PickerKind::Priority | PickerKind::FieldPriority => "Priority",
             PickerKind::Scope => "Scope",
             PickerKind::FieldProject => "Project",
+            PickerKind::TaskFinder => "Find card by title",
+            PickerKind::TextFinder => "Find text inside a card",
         }
         .to_string();
         // Preselect the current value.
@@ -3277,6 +3290,7 @@ impl App {
                 .and_then(|m| m.draft_project)
                 .map(|p| p.to_string())
                 .unwrap_or_default(),
+            PickerKind::TaskFinder | PickerKind::TextFinder => String::new(),
         };
         self.picker = Some(Picker {
             kind,
@@ -3296,6 +3310,7 @@ impl App {
             PickerKind::FieldProject => {
                 self.modal.as_ref().and_then(|m| m.draft_project).map(|p| p.to_string())
             }
+            PickerKind::TaskFinder | PickerKind::TextFinder => None,
         };
         if let Some(value) = pos {
             if let Some(i) = items.iter().position(|(_, v)| v.as_deref() == Some(value.as_str())) {
@@ -3345,6 +3360,98 @@ impl App {
                     items.push((s.clone(), Some(s)));
                 }
             }
+            PickerKind::TaskFinder => {
+                let q = p.query.trim();
+                let mut rows: Vec<(usize, i64)> = Vec::new();
+                for (i, t) in self.data.tasks.iter().enumerate() {
+                    if q.is_empty() {
+                        rows.push((i, 0));
+                    } else if let Some(score) = crate::textfind::fuzzy_score(&t.title, q)
+                        .or_else(|| crate::textfind::fuzzy_score(&t.task_key, q).map(|s| s - 1000))
+                    {
+                        rows.push((i, score));
+                    }
+                }
+                if q.is_empty() {
+                    // Telescope lists the cwd before a query; here that is the
+                    // most recently touched cards.
+                    rows.sort_by(|a, b| {
+                        self.data.tasks[b.0]
+                            .updated_at
+                            .cmp(&self.data.tasks[a.0].updated_at)
+                    });
+                } else {
+                    rows.sort_by(|a, b| {
+                        b.1.cmp(&a.1)
+                            .then_with(|| {
+                                self.data.tasks[a.0]
+                                    .title
+                                    .chars()
+                                    .count()
+                                    .cmp(&self.data.tasks[b.0].title.chars().count())
+                            })
+                            .then_with(|| self.data.tasks[a.0].task_key.cmp(&self.data.tasks[b.0].task_key))
+                    });
+                }
+                for (i, _) in rows.into_iter().take(100) {
+                    let t = &self.data.tasks[i];
+                    items.push((
+                        format!("{}  {}", t.task_key, t.title),
+                        Some(t.task_key.clone()),
+                    ));
+                }
+            }
+            PickerKind::TextFinder => {
+                let q = p.query.trim();
+                if q.is_empty() {
+                    return items;
+                }
+                let sources: Vec<crate::textfind::FindSource<'_>> = self
+                    .data
+                    .tasks
+                    .iter()
+                    .map(|t| crate::textfind::FindSource {
+                        task_key: &t.task_key,
+                        title: &t.title,
+                        status: &t.status,
+                        project_id: t.project_id,
+                        labels: &t.labels,
+                        branch: t.branch.as_deref().unwrap_or(""),
+                        notes: &t.notes,
+                        links: self
+                            .data
+                            .links_for_task(t.id)
+                            .iter()
+                            .map(|l| (l.label.as_str(), l.uri.as_str()))
+                            .collect(),
+                        attachments: self
+                            .data
+                            .attachments_for_task(t.id)
+                            .iter()
+                            .map(|a| a.filename.as_str())
+                            .collect(),
+                        logs: self
+                            .data
+                            .logs_for_task(t.id)
+                            .iter()
+                            .map(|e| e.message.as_str())
+                            .collect(),
+                    })
+                    .collect();
+                for h in crate::textfind::find_text_in(&sources, q).into_iter().take(100) {
+                    // A title hit is already spelled out by the title itself;
+                    // the field label is only useful for notes, logs, links…
+                    let label = if h.field == "title" {
+                        format!("{}  {}", h.task_key, h.title)
+                    } else {
+                        format!("{}  {} — {}: {}", h.task_key, h.title, h.field, h.snippet)
+                    };
+                    items.push((label, Some(h.task_key)));
+                }
+            }
+        }
+        if matches!(p.kind, PickerKind::TaskFinder | PickerKind::TextFinder) {
+            return items;
         }
         if p.query.trim().is_empty() {
             return items;
@@ -3354,6 +3461,15 @@ impl App {
             .into_iter()
             .filter(|(label, _)| label.to_lowercase().contains(&q))
             .collect()
+    }
+
+    /// True while the open picker is one of the finders: their query is a
+    /// text box, so `j` and `k` are letters there, not navigation.
+    pub fn picker_is_finder(&self) -> bool {
+        matches!(
+            self.picker.as_ref().map(|p| p.kind),
+            Some(PickerKind::TaskFinder | PickerKind::TextFinder)
+        )
     }
 
     pub fn picker_move(&mut self, dir: i32) {
@@ -3415,6 +3531,13 @@ impl App {
                 if let (Some(m), Some(v)) = (self.modal.as_mut(), value) {
                     m.draft_priority = v;
                     m.dirty = true;
+                }
+            }
+            PickerKind::TaskFinder | PickerKind::TextFinder => {
+                if let Some(key) = value {
+                    self.picker = None;
+                    self.open_modal_key(&key);
+                    return;
                 }
             }
         }

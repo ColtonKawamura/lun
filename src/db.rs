@@ -3473,6 +3473,78 @@ impl Lun {
         Ok(rows)
     }
 
+    /// Search inside every non-archived card: title, notes, labels, branch,
+    /// link labels and URIs, attachment filenames, and log messages. Returns
+    /// one row per matching card with its best snippet, best field first.
+    /// `textfind::find_text_in` holds the matching and ranking rules.
+    pub fn find_card_text(&self, needle: &str) -> Result<Vec<crate::textfind::TaskTextHit>> {
+        let needle = needle.trim();
+        if needle.is_empty() {
+            return Ok(Vec::new());
+        }
+        let tasks = self.list_tasks_with(&TaskListSpec {
+            include_archived: false,
+            ..Default::default()
+        })?;
+        let mut by_id: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
+        let mut by_key: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for (i, t) in tasks.iter().enumerate() {
+            by_id.insert(t.id, i);
+            by_key.insert(t.task_key.as_str(), i);
+        }
+
+        let mut links: Vec<Vec<(String, String)>> = vec![Vec::new(); tasks.len()];
+        for (key, l) in self.links_by_task()? {
+            if let Some(&i) = by_key.get(key.as_str()) {
+                links[i].push((l.label, l.uri));
+            }
+        }
+
+        let mut attachments: Vec<Vec<String>> = vec![Vec::new(); tasks.len()];
+        let mut stmt = self.conn.prepare(
+            "SELECT task_id, filename FROM attachments WHERE task_id IS NOT NULL ORDER BY id DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for (task_id, filename) in rows {
+            if let Some(&i) = by_id.get(&task_id) {
+                attachments[i].push(filename);
+            }
+        }
+
+        let mut logs: Vec<Vec<String>> = vec![Vec::new(); tasks.len()];
+        for entry in self.list_all_logs()? {
+            if entry.entity_type != "task" {
+                continue;
+            }
+            if let Some(&i) = by_id.get(&entry.entity_id) {
+                logs[i].push(entry.message);
+            }
+        }
+
+        let sources: Vec<crate::textfind::FindSource<'_>> = tasks
+            .iter()
+            .enumerate()
+            .map(|(i, t)| crate::textfind::FindSource {
+                task_key: &t.task_key,
+                title: &t.title,
+                status: &t.status,
+                project_id: t.project_id,
+                labels: &t.labels,
+                branch: t.branch.as_deref().unwrap_or(""),
+                notes: &t.notes,
+                links: links[i]
+                    .iter()
+                    .map(|(l, u)| (l.as_str(), u.as_str()))
+                    .collect(),
+                attachments: attachments[i].iter().map(|s| s.as_str()).collect(),
+                logs: logs[i].iter().map(|s| s.as_str()).collect(),
+            })
+            .collect();
+        Ok(crate::textfind::find_text_in(&sources, needle))
+    }
+
     /// Search tasks by free-text across title, notes, and labels.
     pub fn search_tasks(&self, query: &str) -> Result<Vec<Task>> {
         let pattern = format!("%{}%", query);

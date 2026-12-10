@@ -8,7 +8,7 @@
 //! - `tui::data` — snapshot loading (logs, attachments, links) and the
 //!   `:status` / `/log` query resolver against a real DB fixture.
 
-use lun::tui::app::{App, Mode, TaskFocus, View};
+use lun::tui::app::{App, Mode, PickerKind, TaskFocus, View};
 use lun::tui::data;
 use lun::tui::render;
 use lun::tui::term;
@@ -421,27 +421,28 @@ fn command_prompt_esc_closes_without_running() {
 }
 
 #[test]
-fn leader_space_f_f_opens_status_finder() {
+fn leader_space_f_f_opens_the_title_finder() {
     let (root, _lun) = fixture();
     let mut app = app_for(&root);
     term::handle_key(&mut app, &key(KeyCode::Char(' ')));
     term::handle_key(&mut app, &key(KeyCode::Char('f')));
     term::handle_key(&mut app, &key(KeyCode::Char('f')));
-    assert!(app.palette_open);
-    assert_eq!(app.palette_query, "status ");
-    assert!(!app.palette_vim_nav);
+    let picker = app.picker.as_ref().expect("Space f f opens a picker");
+    assert_eq!(picker.kind, PickerKind::TaskFinder);
+    assert!(picker.query.is_empty());
+    assert!(!app.palette_open);
 }
 
 #[test]
-fn leader_space_f_g_opens_text_grep_finder() {
+fn leader_space_f_g_opens_the_text_finder() {
     let (root, _lun) = fixture();
     let mut app = app_for(&root);
     term::handle_key(&mut app, &key(KeyCode::Char(' ')));
     term::handle_key(&mut app, &key(KeyCode::Char('f')));
     term::handle_key(&mut app, &key(KeyCode::Char('g')));
-    assert!(app.palette_open);
-    assert_eq!(app.palette_query, "grep ");
-    assert!(!app.palette_vim_nav);
+    let picker = app.picker.as_ref().expect("Space f g opens a picker");
+    assert_eq!(picker.kind, PickerKind::TextFinder);
+    assert!(!app.palette_open);
 }
 
 #[test]

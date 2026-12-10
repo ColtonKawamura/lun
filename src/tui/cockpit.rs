@@ -1504,8 +1504,14 @@ pub fn paint_picker(buf: &mut Buffer, area: Rect, app: &App) {
         return;
     };
     let items = app.picker_items();
-    let h = (items.len() as u16 + 4).min(area.height.saturating_sub(2)).max(4);
-    let rect = overlay_rect(area, 46, h);
+    let finder = matches!(
+        p.kind,
+        PickerKind::TaskFinder | PickerKind::TextFinder
+    );
+    let h = (items.len() as u16 + 5)
+        .min(area.height.saturating_sub(2))
+        .max(5);
+    let rect = overlay_rect(area, if finder { 76 } else { 46 }, h);
     fill(buf, rect, Style::default().bg(t::BG_CARD));
     draw_box(buf, rect, t::BORDER_BRIGHT, t::BG_CARD);
     put(
@@ -1519,7 +1525,28 @@ pub fn paint_picker(buf: &mut Buffer, area: Rect, app: &App) {
             .bg(t::BG_CARD)
             .add_modifier(Modifier::BOLD),
     );
-    let body = Rect::new(rect.left() + 1, rect.top() + 1, rect.width - 2, rect.height - 3);
+    // The typed query is always visible: a picker that filters unseen is a
+    // guess. The block cursor marks the insertion point.
+    let query_y = rect.top() + 1;
+    let query_style = if p.query.is_empty() {
+        Style::default().fg(t::MUTED).bg(t::BG_CARD)
+    } else {
+        Style::default().fg(t::TEXT).bg(t::BG_CARD)
+    };
+    let shown = if p.query.is_empty() {
+        "type to filter".to_string()
+    } else {
+        p.query.clone()
+    };
+    put(
+        buf,
+        rect,
+        rect.left() + 2,
+        query_y,
+        &truncate(&format!("> {shown}▌"), rect.width.saturating_sub(4)),
+        query_style,
+    );
+    let body = Rect::new(rect.left() + 1, rect.top() + 2, rect.width - 2, rect.height - 4);
     let footer_y = rect.bottom() - 2;
     let scroll = if p.selected >= body.height as usize {
         p.selected - body.height as usize + 1
@@ -1558,6 +1585,25 @@ pub fn paint_picker(buf: &mut Buffer, area: Rect, app: &App) {
             },
         );
     }
+    if items.is_empty() {
+        let hint = match p.kind {
+            PickerKind::TextFinder if p.query.trim().is_empty() => {
+                "Type to search notes, logs, links and files"
+            }
+            PickerKind::TaskFinder | PickerKind::TextFinder => "No matching cards",
+            _ => "",
+        };
+        if !hint.is_empty() {
+            put(
+                buf,
+                body,
+                body.left() + 1,
+                body.top(),
+                &truncate(hint, body.width.saturating_sub(2)),
+                Style::default().fg(t::MUTED).bg(t::BG_CARD),
+            );
+        }
+    }
     put(
         buf,
         rect,
@@ -1594,6 +1640,8 @@ pub fn paint_help(buf: &mut Buffer, area: Rect, app: &App) {
         ("Enter", "Open card detail · expand a section"),
         ("Ctrl+L", "Open first link on the selected card"),
         ("Space c c", "Copy the selected card's task key"),
+        ("Space f f", "Find a card by title (live fuzzy picker)"),
+        ("Space f g", "Find text inside a card (notes, logs, links, files)"),
         ("a", "New card in the focused column"),
         ("x", "Archive task (Undo toast)"),
         ("f", "Toggle filters"),

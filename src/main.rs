@@ -21,6 +21,7 @@ pub mod sha256;
 pub mod sqlite;
 pub mod server;
 pub mod textdiff;
+pub mod textfind;
 pub mod tui;
 
 pub use db::{

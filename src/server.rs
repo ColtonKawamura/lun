@@ -189,6 +189,7 @@ fn build_router() -> Router<Handler> {
         ("/api/tasks", "GET", list_tasks as Handler),
         ("/api/tasks", "POST", create_task as Handler),
         ("/api/tasks/search", "GET", search_tasks as Handler),
+        ("/api/tasks/find", "GET", find_tasks as Handler),
         ("/api/tasks/commits", "GET", all_last_commits as Handler),
         ("/api/tasks/{key}/last_commit", "GET", task_last_commit as Handler),
         ("/api/tasks/{key}", "GET", task_by_key as Handler),
@@ -805,6 +806,22 @@ fn search_tasks(st: &ServerState, ex: &mut Exchange<'_>, _p: &Params) -> Reply {
         })
         .collect();
     json_reply(200, &matched)
+}
+
+/// `GET /api/tasks/find?q=<text>` — the web finder's `Space f g`: one row per
+/// card whose title, notes, labels, branch, links, attachments or log
+/// messages contain `q`, with the best snippet. An empty `q` answers `[]`.
+fn find_tasks(st: &ServerState, ex: &mut Exchange<'_>, _p: &Params) -> Reply {
+    let v = match bind_query(&ex.req.query, SEARCH_QUERY) {
+        Ok(v) => v,
+        Err(m) => return query_error(m),
+    };
+    let q = q_str(&v, 0).unwrap_or_default();
+    let lun = lock(st);
+    match lun.find_card_text(&q) {
+        Ok(hits) => json_reply(200, &hits),
+        Err(e) => api_err(500, &e.to_string()),
+    }
 }
 
 fn create_task(st: &ServerState, ex: &mut Exchange<'_>, _p: &Params) -> Reply {

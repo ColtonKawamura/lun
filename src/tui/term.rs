@@ -196,9 +196,9 @@ fn base64(input: &[u8]) -> String {
 /// removes, Enter runs, Esc closes. Insert mode: typing appends to the
 /// notes draft, Enter is a newline, Esc returns to normal mode. Outside
 /// all of that (normal mode): `/` opens the palette, `:` opens the
-/// statusline, `<space> f f` opens finder (`status `), `<space> f g`
-/// opens text grep (`grep `), `q` quits, `t` opens the current task, and in the
-/// project view j/k/Enter navigate and select.
+/// statusline, `<space> f f` opens the live title finder, `<space> f g` the
+/// live text-inside-a-card finder, `q` quits, `t` opens the current task, and
+/// in the project view j/k/Enter navigate and select.
 pub fn handle_key(app: &mut App, key: &KeyEvent) {
     // Overlays first: help, delete dialog, picker, inline new card.
     if app.help_open {
@@ -230,8 +230,14 @@ pub fn handle_key(app: &mut App, key: &KeyEvent) {
             KeyCode::Enter => app.picker_apply(),
             KeyCode::Up | KeyCode::BackTab => app.picker_move(-1),
             KeyCode::Down | KeyCode::Tab => app.picker_move(1),
-            KeyCode::Char('k') if key.modifiers == KeyModifiers::NONE => app.picker_move(-1),
-            KeyCode::Char('j') if key.modifiers == KeyModifiers::NONE => app.picker_move(1),
+            // A finder's query is a text box: j/k are letters there, and the
+            // arrows are the only way to move the selection.
+            KeyCode::Char('k') if key.modifiers == KeyModifiers::NONE && !app.picker_is_finder() => {
+                app.picker_move(-1)
+            }
+            KeyCode::Char('j') if key.modifiers == KeyModifiers::NONE && !app.picker_is_finder() => {
+                app.picker_move(1)
+            }
             KeyCode::Backspace => app.picker_backspace(),
             _ if accepts_text_input(key).is_some() => {
                 app.picker_type(accepts_text_input(key).unwrap())
@@ -457,11 +463,11 @@ pub fn handle_key(app: &mut App, key: &KeyEvent) {
             app.pending_space_f = false;
             match key.code {
                 KeyCode::Char('f') => {
-                    app.open_task_project_finder();
+                    app.open_task_finder();
                     return;
                 }
                 KeyCode::Char('g') => {
-                    app.open_log_finder();
+                    app.open_text_finder();
                     return;
                 }
                 _ => app.clear_leader_sequence(),
