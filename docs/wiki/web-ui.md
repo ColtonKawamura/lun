@@ -195,10 +195,12 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - Click or tap a section header to toggle it
 
 ### Modal Fields
-- A text field with the caret in it owns the keyboard: clicking or tapping into
-  the log box, notes or any input types into it, and the keys below resume when
-  the field loses focus. Without this, `dd` typed in the log box deleted the
-  selected link and `u` restored one instead of typing a letter
+- A text box with the caret in it owns the keyboard: clicking or tapping into the
+  log box, the notes or any text field types into it, and the keys below resume
+  when the caret leaves (`Tab`, `Esc` or a click elsewhere). A dropdown is not a
+  text box: click Status and `j`/`k` still move between fields. Without the rule,
+  `dd` typed in the log box deleted the selected link and `u` restored one
+  instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)

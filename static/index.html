@@ -2100,6 +2100,9 @@ async function addTaskLink(key, uri, label) {
       body: JSON.stringify({ uri: uri, label: label || '' }),
     });
     if (!res.ok) { showCopyToast('Could not add link'); return false; }
+    // The 201 body is the stored link; its id is what the list is selected by.
+    let created = null;
+    try { created = await res.json(); } catch (e) { created = null; }
     await loadLinks();
     if (currentView === 'board') renderBoard();
     // A drop into the open task's Links section must show up in that list, so
@@ -2107,9 +2110,11 @@ async function addTaskLink(key, uri, label) {
     if (editingTask === key && document.getElementById('modalOverlay').classList.contains('active')) {
       setSectionCollapsed('linksSection', false);
       await loadTaskDetails(key);
-      // Select the link just added (it is appended last) instead of leaving the
-      // oldest link selected in the task window that is open in front of you.
-      linkIndex = Math.max(0, document.querySelectorAll('#linksList .link-item').length - 1);
+      // Select the link just added, by the id the server returned, instead of
+      // leaving the oldest link selected in the task window in front of you.
+      const items = [...document.querySelectorAll('#linksList .link-item')];
+      const at = created ? items.findIndex(d => String(d.dataset.id) === String(created.id)) : -1;
+      linkIndex = at >= 0 ? at : Math.max(0, items.length - 1);
       updateLinkHighlight();
     }
     return true;
@@ -5106,8 +5111,16 @@ function handleKeyboard(e) {
     // A text field the user clicked into owns the keyboard too, even though no
     // insert-mode key put the caret there. Without this the section shortcuts
     // below fired on the typing: "dd" in the log box deleted the selected
-    // link, and "u" restored one instead of typing a letter.
-    if (isInputFocused()) return;
+    // link, and "u" restored one instead of typing a letter. Only free text
+    // counts: a dropdown keeps the field navigation it always had (see
+    // textFieldHasFocus).
+    if (textFieldHasFocus()) {
+      // A half-typed chord does not survive the focus move; otherwise a later
+      // "d" would finish a "dd" that started before the caret left the section.
+      dBuffer = false; zBuffer = false;
+      clearTimeout(dBufferTimer); clearTimeout(zBufferTimer);
+      return;
+    }
 
     // Normal mode
     if (zBuffer && !e.ctrlKey && !e.metaKey) {
@@ -5388,6 +5401,21 @@ function handleKeyboard(e) {
 function isInputFocused() {
   const el = document.activeElement;
   return el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+}
+
+// Free text alone takes the keyboard away from the task window's shortcuts. A
+// dropdown, checkbox, radio, button, file or range input is pointed at with the
+// mouse and then driven from the keyboard, so j/k and the section keys must keep
+// working there (a focused Status select used to lose them).
+const NOT_TEXT_INPUT_TYPES = ['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color', 'image'];
+function textFieldHasFocus() {
+  const el = document.activeElement;
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  const type = (el.getAttribute('type') || 'text').toLowerCase();
+  return !NOT_TEXT_INPUT_TYPES.includes(type);
 }
 
 // <leader>c c: copy the selected card's task key (e.g. T-ne64). navigator.clipboard
