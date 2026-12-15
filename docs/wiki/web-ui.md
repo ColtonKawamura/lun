@@ -98,7 +98,7 @@ In the order they appear:
 - **Details**: Status (dropdown: Planning, Review, Waiting-On, Backlog,
   Closed; the **Close** button sets Closed), Priority (dropdown), Project
   (dropdown), Scope (text), Assignee (text), Title (text)
-- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Ctrl+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section
+- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Ctrl+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section, and a link added while the task window is open becomes the selected link
 - **Notes** (Markdown, live editor; see [Notes editor](#notes-editor))
 - The log-message row, which adds a line to the history
 - **Attachments**: the task's files plus the upload drop zone
@@ -195,6 +195,10 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - Click or tap a section header to toggle it
 
 ### Modal Fields
+- A text field with the caret in it owns the keyboard: clicking or tapping into
+  the log box, notes or any input types into it, and the keys below resume when
+  the field loses focus. Without this, `dd` typed in the log box deleted the
+  selected link and `u` restored one instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
