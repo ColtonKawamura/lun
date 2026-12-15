@@ -2096,6 +2096,10 @@ async function addTaskLink(key, uri, label) {
     if (editingTask === key && document.getElementById('modalOverlay').classList.contains('active')) {
       setSectionCollapsed('linksSection', false);
       await loadTaskDetails(key);
+      // Select the link just added (it is appended last) instead of leaving the
+      // oldest link selected in the task window that is open in front of you.
+      linkIndex = Math.max(0, document.querySelectorAll('#linksList .link-item').length - 1);
+      updateLinkHighlight();
     }
     return true;
   } catch (e) {
@@ -3959,6 +3963,12 @@ function handleKeyboard(e) {
       }
       return; // Let other keys type into text inputs
     }
+
+    // A text field the user clicked into owns the keyboard too, even though no
+    // insert-mode key put the caret there. Without this the section shortcuts
+    // below fired on the typing: "dd" in the log box deleted the selected
+    // link, and "u" restored one instead of typing a letter.
+    if (isInputFocused()) return;
 
     // Normal mode
     if (zBuffer && !e.ctrlKey && !e.metaKey) {
