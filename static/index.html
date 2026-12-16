@@ -853,6 +853,12 @@ body {
   overflow-wrap: anywhere;
 }
 .notes-hint { font-size: 10.5px; color: #6c707a; margin-top: 4px; }
+.notes-head { display: flex; align-items: center; gap: 8px; }
+.notes-head h3 { margin: 0; }
+.notes-vim-chip { font: 10.5px var(--mono); color: var(--text-muted); background: transparent; border: 1px solid rgba(255,255,255,0.14); border-radius: 4px; padding: 1px 7px; cursor: pointer; line-height: 1.45; white-space: nowrap; }
+.notes-vim-chip.on { color: var(--accent-light); border-color: var(--accent); }
+.notes-live .nu.nu-vimsel { background: rgba(124, 92, 255, 0.22); border-radius: 5px; }
+@media (pointer: coarse) { .notes-vim-chip { display: none !important; } }
 .notes-live .nu-h1 { font-size: 1.5em; font-weight: 700; line-height: 1.3; margin: 0.35em 0 0.15em; }
 .notes-live .nu-h2 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin: 0.3em 0 0.12em; }
 .notes-live .nu-h3 { font-size: 1.15em; font-weight: 700; line-height: 1.3; margin: 0.25em 0 0.1em; }
@@ -1531,9 +1537,12 @@ body {
       </div>
       
       <div class="modal-section">
-        <h3>Notes (Markdown)</h3>
+        <div class="notes-head">
+          <h3>Notes (Markdown)</h3>
+          <button type="button" class="notes-vim-chip" id="notesVimChip" title="Space v toggles vim keys in the notes editor (desktop only)">vim: off</button>
+        </div>
         <div class="notes-live" id="notesLive" role="textbox" aria-multiline="true" aria-label="Notes"></div>
-        <div class="notes-hint">Click a line to edit it. Enter or Shift+Enter: new line. Ctrl/Cmd+Enter: save. Esc: stop editing.</div>
+        <div class="notes-hint">Click a line to edit it. Enter or Shift+Enter: new line. Ctrl/Cmd+Enter: save. Esc: stop editing. Space v: vim keys (desktop).</div>
       </div>
 
       <div class="log-input-row">
@@ -1684,6 +1693,8 @@ body {
       <tr><td>Space c c</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
+      <tr><td>Space v</td><td>Toggle vim keys in the notes editor (off by default; remembered per browser; desktop only, hidden on touch)</td></tr>
+      <tr><td>vim (notes)</td><td>Esc: normal mode · hjkl w b e W B E 0 ^ $ gg G f/F/t/T (; ,) · counts · i I a A o O · x X D C s r Y · d/c/y + motion, dd/cc/yy, iw aw iW aW i&quot; a&quot; i&apos; a&apos; i( a( i[ a[ i{ a{ · p P · v/V visual · u / Ctrl-r</td></tr>
       <tr><td>Enter / Shift+Enter</td><td>New line in notes (click a line to edit it)</td></tr>
       <tr><td>Ctrl/Cmd+Enter</td><td>Save task (from the task modal)</td></tr>
       <tr><td>a</td><td>New card in column</td></tr>
@@ -3036,6 +3047,7 @@ function closeModal() {
   modalInsertMode = false;
   modalFieldIndex = 0;
   highlightModalField(-1);
+  notesVimReset();
 }
 
 async function saveModal() {
@@ -3137,6 +3149,7 @@ function notesLoad(text) {
   notesHint = null;
   notesActive = 0;
   notesRebuild({ focus: false, line: 0, col: 0 });
+  notesVimReset();
 }
 
 // Units: {s, e, k} with s..e inclusive line indexes and k the kind.
@@ -3524,6 +3537,26 @@ function onNotesKeydown(e) {
   const len = ta.value.length;
   notesHint = notesCaretNow();
 
+  // With vim keys on: insert mode is the editor as usual (Esc goes to normal),
+  // and normal/visual modes interpret every key through the vim layer. Keys the
+  // layer declines (Ctrl+Enter, plain Esc in normal) still reach handleKeyboard.
+  if (notesVimOn) {
+    if (notesVimMode === 'insert') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        notesVimEnterNormal();
+        return;
+      }
+    } else {
+      if (notesVimKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+  }
+
   if (e.key === 'Enter') {
     if (mod && !e.shiftKey) return;  // Ctrl/Cmd+Enter saves (handleKeyboard)
     if (u.e > u.s) return;           // $$ block: native newline, re-split on input
@@ -3599,12 +3632,18 @@ function onNotesFocusIn(e) {
   modalInsertMode = true;
   modalFieldIndex = modalFields.indexOf('editNotes');
   highlightModalField(modalFieldIndex, true);
+  if (notesVimOn) {
+    if (notesVimMode === 'normal') notesVimSyncFromDom();
+    if (notesVimMode !== 'insert') notesVimPaintCursor(e.target);
+    else notesVimChipUpdate();
+  }
 }
 
 function onNotesFocusOut(e) {
   if (e.target.id !== 'editNotes' || notesSwitching) return;
   modalInsertMode = false;
   highlightModalField(modalFieldIndex, true);
+  notesVimChipUpdate();
 }
 
 // Click a rendered line to edit it; the caret goes where the click landed.
@@ -3624,10 +3663,21 @@ function onNotesClick(e) {
       e.preventDefault();
       const last = notesLines.length - 1;
       notesMoveTo(last, notesLines[last].length);
+    } else if (notesVimOn && notesVimMode !== 'insert' && e.target && e.target.id === 'editNotes') {
+      // The browser placed the caret; in normal/visual modes follow it.
+      if (notesVimMode !== 'normal') { notesVimMode = 'normal'; notesVimAnchor = null; }
+      notesVimClearPending();
+      notesVimSyncFromDom();
+      notesVimPaintCursor(e.target);
     }
     return;
   }
   e.preventDefault();
+  if (notesVimOn && notesVimMode !== 'insert') {
+    notesVimMode = 'normal';
+    notesVimAnchor = null;
+    notesVimClearPending();
+  }
   const idx = +el.dataset.u;
   const u = notesUnits[idx];
   if (!u) return;
@@ -3691,6 +3741,1019 @@ function setupNotesEditor() {
     const ta = document.getElementById('editNotes');
     if (ta) notesAutosize(ta);
   });
+  const vimChip = document.getElementById('notesVimChip');
+  if (vimChip) {
+    // Keep the caret in the notes: the chip is a toggle, not a place to focus.
+    vimChip.addEventListener('mousedown', e => e.preventDefault());
+    vimChip.addEventListener('click', () => toggleNotesVim());
+  }
+  notesVimInit();
+}
+
+// ---- Notes editor: vim keybindings (Space v toggles; desktop only) --------
+// A small modal layer over the same notesLines model the live editor edits:
+// INSERT is the editor as it always was, NORMAL and VISUAL (v / V) interpret
+// keys as vim commands on the raw markdown lines. The mode is off by default
+// and remembered per browser (localStorage), so a phone never gets vim keys;
+// the chip in the Notes header (hidden on touch pointers) toggles the same
+// switch as Space v.
+const NOTES_VIM_KEY = 'lun.notesVim';
+const NOTES_VIM_MOTIONS = ['h', 'j', 'k', 'l', 'w', 'W', 'b', 'B', 'e', 'E', '0', '^', '$', 'G'];
+let notesVimOn = false;
+let notesVimMode = 'insert';   // 'insert' | 'normal' | 'visual' | 'visual-line'
+let notesVimCount = '';
+let notesVimOp = '';           // 'd' | 'c' | 'y' waiting for a motion or an object
+let notesVimOpCount = 0;
+let notesVimPrefix = '';       // 'g' 'f' 'F' 't' 'T' 'r' waiting for a character
+let notesVimObj = '';          // 'i' | 'a' waiting for an object
+let notesVimAnchor = null;     // visual-mode anchor {line, col}
+let notesVimCursor = { line: 0, col: 0 };
+let notesVimReg = '';          // unnamed register text
+let notesVimRegLine = false;   // register is linewise
+let notesVimFind = null;       // last f/F/t/T {kind, ch}
+let notesVimLeader = false;
+let notesVimLeaderTimer = null;
+
+function notesVimCoarse() {
+  return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+}
+function notesVimInit() {
+  try { notesVimOn = localStorage.getItem(NOTES_VIM_KEY) === '1'; } catch (e) { notesVimOn = false; }
+  if (notesVimCoarse()) notesVimOn = false;   // touch-first screens never get vim keys
+  notesVimMode = notesVimOn ? 'normal' : 'insert';
+  notesVimChipUpdate();
+}
+function notesVimClearPending() {
+  notesVimCount = '';
+  notesVimOp = '';
+  notesVimOpCount = 0;
+  notesVimPrefix = '';
+  notesVimObj = '';
+  notesVimLeader = false;
+  clearTimeout(notesVimLeaderTimer);
+}
+function notesVimReset() {
+  notesVimClearPending();
+  notesVimAnchor = null;
+  notesVimMode = notesVimOn ? 'normal' : 'insert';
+  notesVimChipUpdate();
+}
+function notesVimChipUpdate() {
+  const chip = document.getElementById('notesVimChip');
+  if (!chip) return;
+  if (!notesVimOn) {
+    chip.textContent = 'vim: off';
+    chip.classList.remove('on');
+    return;
+  }
+  const ta = document.getElementById('editNotes');
+  const focused = !!ta && document.activeElement === ta;
+  const names = { insert: '-- INSERT --', normal: 'NORMAL', visual: 'VISUAL', 'visual-line': 'V-LINE' };
+  let text = focused ? (names[notesVimMode] || notesVimMode) : 'vim: on';
+  if (focused && (notesVimCount || notesVimOp || notesVimPrefix || notesVimObj)) {
+    text += ' ' + notesVimCount + notesVimOp + notesVimPrefix + notesVimObj;
+  }
+  chip.textContent = text;
+  chip.classList.toggle('on', focused);
+}
+function toggleNotesVim() {
+  if (!notesVimOn && notesVimCoarse()) return;   // desktop only
+  notesVimOn = !notesVimOn;
+  try { localStorage.setItem(NOTES_VIM_KEY, notesVimOn ? '1' : '0'); } catch (e) { /* ignore */ }
+  notesVimClearPending();
+  notesVimAnchor = null;
+  notesVimMode = notesVimOn ? 'normal' : 'insert';
+  const ta = document.getElementById('editNotes');
+  if (ta && document.activeElement === ta) {
+    if (notesVimOn) {
+      notesVimSyncFromDom();
+      notesVimPaintCursor(ta);
+    } else {
+      const u = notesUnits[notesActive];
+      const p = notesVimClampPos(notesVimCursor);
+      if (u && p.line >= u.s && p.line <= u.e) {
+        const off = notesOffsetOf(u, p.line, p.col);
+        ta.setSelectionRange(off, off);
+      }
+    }
+  }
+  notesVimChipUpdate();
+}
+
+// ---- positions and document offsets --------------------------------------
+function notesVimDoc() { return notesLines.join('\n'); }
+function notesVimLine(l) { return notesLines[l] !== undefined ? notesLines[l] : ''; }
+function notesVimOff(line, col) {
+  let off = 0;
+  for (let i = 0; i < line && i < notesLines.length; i++) off += notesLines[i].length + 1;
+  const len = notesVimLine(line).length;
+  return off + Math.min(Math.max(col, 0), len);
+}
+function notesVimPosOfOffset(off) {
+  let line = 0, rest = Math.max(0, off);
+  while (line < notesLines.length - 1 && rest > notesLines[line].length) {
+    rest -= notesLines[line].length + 1;
+    line++;
+  }
+  return { line, col: Math.min(rest, notesLines[line].length) };
+}
+// Normal-mode cursor: on a character (col <= len - 1).
+function notesVimClamp(p) {
+  const line = Math.min(Math.max(p.line, 0), notesLines.length - 1);
+  const len = notesVimLine(line).length;
+  return { line, col: Math.min(Math.max(p.col, 0), Math.max(len - 1, 0)) };
+}
+// Insert-mode caret: may sit one past the last character.
+function notesVimClampPos(p) {
+  const line = Math.min(Math.max(p.line, 0), notesLines.length - 1);
+  const len = notesVimLine(line).length;
+  return { line, col: Math.min(Math.max(p.col, 0), len) };
+}
+function notesVimFirstNonBlank(s) {
+  const m = /^\s*/.exec(s);
+  const n = m ? m[0].length : 0;
+  return Math.min(n, Math.max(s.length - 1, 0));
+}
+function notesVimSyncFromDom() {
+  notesVimCursor = notesVimClamp(notesCaretNow());
+}
+
+// ---- painting the cursor / selection --------------------------------------
+function notesVimPaintCursor(ta) {
+  if (!ta) return;
+  const u = notesUnits[notesActive];
+  if (!u) return;
+  if (notesVimMode === 'normal') {
+    const p = notesVimClamp(notesVimCursor);
+    notesVimCursor = p;
+    const off = notesOffsetOf(u, p.line, p.col);
+    const len = notesVimLine(p.line).length;
+    ta.setSelectionRange(off, p.col < len ? off + 1 : off);
+  } else if (notesVimMode === 'visual' || notesVimMode === 'visual-line') {
+    notesVimPaintVisual(ta);
+  }
+  notesVimChipUpdate();
+}
+function notesVimPaintVisual(ta) {
+  const box = document.getElementById('notesLive');
+  const u = notesUnits[notesActive];
+  if (!box || !ta || !u) return;
+  Array.from(box.children).forEach(el => el.classList.remove('nu-vimsel'));
+  const cur = notesVimClamp(notesVimCursor);
+  const a = notesVimAnchor ? notesVimClamp(notesVimAnchor) : cur;
+  if (notesVimMode === 'visual-line') {
+    const l1 = Math.min(a.line, cur.line);
+    const l2 = Math.max(a.line, cur.line);
+    notesUnits.forEach((unit, idx) => {
+      if (idx === notesActive) return;
+      if (unit.e >= l1 && unit.s <= l2) {
+        const el = box.children[idx];
+        if (el) el.classList.add('nu-vimsel');
+      }
+    });
+    const sl = Math.max(l1, u.s);
+    const el2 = Math.min(l2, u.e);
+    if (el2 >= sl) {
+      const o1 = notesOffsetOf(u, sl, 0);
+      const o2 = notesOffsetOf(u, el2, notesVimLine(el2).length);
+      ta.setSelectionRange(o1, o2);
+    }
+  } else {
+    const o1 = notesVimOff(a.line, a.col);
+    const o2 = notesVimOff(cur.line, cur.col);
+    const lo = Math.min(o1, o2);
+    const hi = Math.max(o1, o2) + 1;
+    notesUnits.forEach((unit, idx) => {
+      if (idx === notesActive) return;
+      const u1 = notesVimOff(unit.s, 0);
+      const u2 = notesVimOff(unit.e, notesVimLine(unit.e).length);
+      if (u2 >= lo && u1 < hi) {
+        const el = box.children[idx];
+        if (el) el.classList.add('nu-vimsel');
+      }
+    });
+    const base = notesVimOff(u.s, 0);
+    const uEnd = notesVimOff(u.e, notesVimLine(u.e).length);
+    const s = Math.max(lo, base);
+    const e2 = Math.min(hi, uEnd);
+    if (e2 > s) ta.setSelectionRange(s - base, e2 - base);
+    else ta.setSelectionRange(0, 0);
+  }
+}
+function notesVimAfterKey() {
+  if (!notesVimOn) return;
+  const ta = document.getElementById('editNotes');
+  if (ta && document.activeElement === ta && notesVimMode !== 'insert') {
+    notesVimPaintCursor(ta);
+  } else {
+    notesVimChipUpdate();
+  }
+}
+function notesVimGoTo(p) {
+  const q = notesVimClamp(p);
+  notesVimCursor = q;
+  const u = notesUnits[notesActive];
+  const ta = document.getElementById('editNotes');
+  if (!(ta && u && q.line >= u.s && q.line <= u.e)) {
+    notesMoveTo(q.line, q.col);
+    const t2 = document.getElementById('editNotes');
+    if (t2) notesVimPaintCursor(t2);
+  } else {
+    notesVimPaintCursor(ta);
+  }
+  return q;
+}
+function notesVimSetDoc(newLines, line, col) {
+  notesLines = (newLines && newLines.length) ? newLines : [''];
+  notesRunActive = false;
+  notesVimCursor = notesVimClamp({ line, col });
+  notesMoveTo(notesVimCursor.line, notesVimCursor.col);
+  const ta = document.getElementById('editNotes');
+  if (ta) notesVimPaintCursor(ta);
+}
+
+// ---- modes -----------------------------------------------------------------
+function notesVimEnterNormal() {
+  // vim moves the cursor one column left when Insert mode ends (never past 0).
+  const now = notesCaretNow();
+  notesVimCursor = notesVimClamp({ line: now.line, col: Math.max(0, now.col - 1) });
+  notesVimMode = 'normal';
+  notesVimClearPending();
+  notesVimAnchor = null;
+  const ta = document.getElementById('editNotes');
+  if (ta) notesVimPaintCursor(ta);
+}
+function notesVimEnterInsert(p) {
+  const q = notesVimClampPos(p || notesVimCursor);
+  notesVimCursor = q;
+  notesVimMode = 'insert';
+  notesVimClearPending();
+  notesVimAnchor = null;
+  const u = notesUnits[notesActive];
+  const ta = document.getElementById('editNotes');
+  if (!(ta && u && q.line >= u.s && q.line <= u.e)) {
+    notesMoveTo(q.line, q.col);
+  } else {
+    const off = notesOffsetOf(u, q.line, q.col);
+    ta.setSelectionRange(off, off);
+    ta.focus({ preventScroll: true });
+  }
+  notesVimChipUpdate();
+}
+
+// ---- motions ---------------------------------------------------------------
+function notesVimIsWord(ch) { return /[A-Za-z0-9_]/.test(ch); }
+function notesVimClass(ch, big) {
+  if (!ch || /\s/.test(ch)) return 0;
+  if (big) return 1;
+  return notesVimIsWord(ch) ? 1 : 2;
+}
+// Character stepping on the joined document: col == line length is the newline.
+function notesVimStep(p, dir) {
+  const s = notesVimLine(p.line);
+  if (dir > 0) {
+    if (p.col < s.length) return { line: p.line, col: p.col + 1 };
+    if (p.line + 1 < notesLines.length) return { line: p.line + 1, col: 0 };
+    return null;
+  }
+  if (p.col > 0) return { line: p.line, col: p.col - 1 };
+  if (p.line > 0) {
+    const pl = notesVimLine(p.line - 1);
+    return { line: p.line - 1, col: pl.length };
+  }
+  return null;
+}
+// Class at a step position; an empty line counts as a word stop (vim stops on it).
+function notesVimClassAt(p, big) {
+  const s = notesVimLine(p.line);
+  if (p.col >= s.length) return s.length === 0 ? 1 : 0;
+  return notesVimClass(s[p.col], big);
+}
+function notesVimWordFwd(pos, count, big) {
+  let p = { line: pos.line, col: pos.col };
+  for (let n = 0; n < count; n++) {
+    if (notesVimLine(p.line).length === 0) {
+      // On an empty line (a word stop of its own): step off it first.
+      const q = notesVimStep(p, 1);
+      if (!q) break;
+      p = q;
+    } else {
+      const c0 = notesVimClassAt(p, big);
+      if (c0 !== 0) {
+        for (;;) {
+          const q = notesVimStep(p, 1);
+          if (!q) { p = { line: p.line, col: notesVimLine(p.line).length }; break; }
+          if (notesVimClassAt(q, big) !== c0) { p = q; break; }
+          if (notesVimLine(q.line).length === 0) { p = q; break; }
+          p = q;
+        }
+        if (notesVimLine(p.line).length === 0) continue; // stopped on an empty line
+      }
+    }
+    for (;;) {
+      if (notesVimClassAt(p, big) !== 0) break;
+      const q = notesVimStep(p, 1);
+      if (!q) break;
+      p = q;
+    }
+  }
+  return p;
+}
+function notesVimWordBack(pos, count, big) {
+  let p = { line: pos.line, col: pos.col };
+  for (let n = 0; n < count; n++) {
+    const c0 = notesVimClassAt(p, big);
+    let q = notesVimStep(p, -1);
+    if (!q) { p = { line: 0, col: 0 }; break; }
+    p = q;
+    if (c0 !== 0 && notesVimClassAt(p, big) === c0) {
+      for (;;) {
+        const r = notesVimStep(p, -1);
+        if (!r || notesVimClassAt(r, big) !== c0) break;
+        p = r;
+      }
+      continue;
+    }
+    while (notesVimClassAt(p, big) === 0) {
+      const r = notesVimStep(p, -1);
+      if (!r) break;
+      p = r;
+    }
+    if (notesVimClassAt(p, big) === 0) { p = { line: 0, col: 0 }; break; }
+    const c = notesVimClassAt(p, big);
+    for (;;) {
+      const r = notesVimStep(p, -1);
+      if (!r || notesVimClassAt(r, big) !== c) break;
+      p = r;
+    }
+  }
+  return p;
+}
+function notesVimWordEnd(pos, count, big) {
+  let p = { line: pos.line, col: pos.col };
+  for (let n = 0; n < count; n++) {
+    let q = notesVimStep(p, 1);
+    if (!q) break;
+    p = q;
+    while (notesVimClassAt(p, big) === 0) {
+      const r = notesVimStep(p, 1);
+      if (!r) return p;
+      p = r;
+    }
+    const c = notesVimClassAt(p, big);
+    for (;;) {
+      const r = notesVimStep(p, 1);
+      if (!r || notesVimClassAt(r, big) !== c) break;
+      if (r.col >= notesVimLine(r.line).length) break;
+      p = r;
+    }
+  }
+  return p;
+}
+// count: 0 means "no count typed" (G and gg depend on that).
+function notesVimComputeMotion(cmd, count, pos) {
+  const s = notesVimLine(pos.line);
+  const n = count || 1;
+  switch (cmd) {
+    case 'h': return { line: pos.line, col: Math.max(0, pos.col - n), linewise: false, inclusive: false };
+    case 'l': return { line: pos.line, col: Math.min(s.length, pos.col + n), linewise: false, inclusive: false };
+    case 'j': {
+      const line = Math.min(notesLines.length - 1, pos.line + n);
+      return { line, col: Math.min(pos.col, Math.max(0, notesVimLine(line).length - 1)), linewise: true };
+    }
+    case 'k': {
+      const line = Math.max(0, pos.line - n);
+      return { line, col: Math.min(pos.col, Math.max(0, notesVimLine(line).length - 1)), linewise: true };
+    }
+    case 'w': return Object.assign(notesVimWordFwd(pos, n, false), { linewise: false, inclusive: false });
+    case 'W': return Object.assign(notesVimWordFwd(pos, n, true), { linewise: false, inclusive: false });
+    case 'b': return Object.assign(notesVimWordBack(pos, n, false), { linewise: false, inclusive: false });
+    case 'B': return Object.assign(notesVimWordBack(pos, n, true), { linewise: false, inclusive: false });
+    case 'e': return Object.assign(notesVimWordEnd(pos, n, false), { linewise: false, inclusive: true });
+    case 'E': return Object.assign(notesVimWordEnd(pos, n, true), { linewise: false, inclusive: true });
+    case '0': return { line: pos.line, col: 0, linewise: false, inclusive: false };
+    case '^': return { line: pos.line, col: notesVimFirstNonBlank(s), linewise: false, inclusive: false };
+    case '$': return { line: pos.line, col: Math.max(s.length - 1, 0), linewise: false, inclusive: true };
+    case 'G': {
+      const line = count ? Math.min(count - 1, notesLines.length - 1) : notesLines.length - 1;
+      return { line, col: notesVimFirstNonBlank(notesVimLine(line)), linewise: true };
+    }
+    case 'gg': {
+      const line = count ? Math.min(count - 1, notesLines.length - 1) : 0;
+      return { line, col: notesVimFirstNonBlank(notesVimLine(line)), linewise: true };
+    }
+  }
+  return null;
+}
+function notesVimFindTarget(kind, ch, count, pos) {
+  const s = notesVimLine(pos.line);
+  const n = Math.max(1, count || 1);
+  let from, found = -1;
+  if (kind === 'f' || kind === 't') {
+    from = pos.col + 1;
+    for (let i = 0; i < n; i++) {
+      found = -1;
+      for (let k = from; k < s.length; k++) if (s[k] === ch) { found = k; break; }
+      if (found < 0) return null;
+      from = found + 1;
+    }
+    if (kind === 'f') return { line: pos.line, col: found, linewise: false, inclusive: true };
+    if (found - 1 <= pos.col) return null;
+    return { line: pos.line, col: found - 1, linewise: false, inclusive: true };
+  }
+  from = pos.col - 1;
+  for (let i = 0; i < n; i++) {
+    found = -1;
+    for (let k = from; k >= 0; k--) if (s[k] === ch) { found = k; break; }
+    if (found < 0) return null;
+    from = found - 1;
+  }
+  if (kind === 'F') return { line: pos.line, col: found, linewise: false, inclusive: true };
+  if (found + 1 >= pos.col) return null;
+  return { line: pos.line, col: found + 1, linewise: false, inclusive: true };
+}
+function notesVimDoFind(kind, ch, keepFind) {
+  const raw = parseInt(notesVimCount, 10) || 0;
+  const op = notesVimOp;
+  const n = (raw && notesVimOpCount) ? raw * notesVimOpCount : (raw || notesVimOpCount || 1);
+  const from = notesVimClamp(notesVimCursor);
+  const m = notesVimFindTarget(kind, ch, n, from);
+  notesVimClearPending();
+  if (!m) return;
+  if (!keepFind) notesVimFind = { kind, ch };
+  if (op) notesVimApplyOp(op, notesVimMotionRange(from, m));
+  else notesVimGoTo({ line: m.line, col: m.col });
+}
+function notesVimRepeatFind(same) {
+  if (!notesVimFind) return;
+  let kind = notesVimFind.kind;
+  if (!same) kind = { f: 'F', F: 'f', t: 'T', T: 't' }[kind];
+  notesVimDoFind(kind, notesVimFind.ch, true);
+}
+// The range of a motion for an operator: offsets and cursor start.
+function notesVimMotionRange(from, m) {
+  if (m.linewise) {
+    return { linewise: true, l1: Math.min(from.line, m.line), l2: Math.max(from.line, m.line) };
+  }
+  const docLen = notesVimDoc().length;
+  const fromOff = notesVimOff(from.line, from.col);
+  let tLine = m.line, tCol = m.col;
+  // An exclusive motion ending in column 1 of a later line stops at the end of
+  // the previous line (vim: `dw` on the last word leaves the newline).
+  if (!m.inclusive && tCol === 0 && tLine > from.line) {
+    tLine -= 1;
+    tCol = notesVimLine(tLine).length;
+  }
+  const toOff = notesVimOff(tLine, tCol);
+  if (toOff >= fromOff) {
+    return {
+      linewise: false,
+      a: fromOff,
+      b: m.inclusive ? Math.min(toOff + 1, docLen) : Math.min(toOff, docLen),
+      sl: from.line, sc: from.col
+    };
+  }
+  return {
+    linewise: false,
+    a: toOff,
+    b: m.inclusive ? Math.min(fromOff + 1, docLen) : fromOff,
+    sl: tLine, sc: tCol
+  };
+}
+
+// ---- text objects ------------------------------------------------------------
+// Returns {sl, sc, el, ec} (inclusive end positions on one line) or null.
+function notesVimObjectRange(inner, key, pos) {
+  const s = notesVimLine(pos.line);
+  if (!s.length) return null;
+  const col = Math.min(pos.col, s.length - 1);
+  const cls = (i, big) => notesVimClass(s[i], big);
+  const wordRange = (big) => {
+    const c = cls(col, big);
+    let a = col, b = col;
+    if (c !== 0) {
+      while (a > 0 && cls(a - 1, big) === c) a--;
+      while (b < s.length - 1 && cls(b + 1, big) === c) b++;
+      if (!inner) {
+        let e = b;
+        while (e < s.length - 1 && cls(e + 1, big) === 0) e++;
+        if (e > b) b = e;
+        else while (a > 0 && cls(a - 1, big) === 0) a--;
+      }
+    } else {
+      while (a > 0 && cls(a - 1, big) === 0) a--;
+      while (b < s.length - 1 && cls(b + 1, big) === 0) b++;
+      if (!inner) {
+        const st = b + 1;
+        if (st < s.length) {
+          const d = cls(st, big);
+          if (d !== 0) {
+            let f = st;
+            while (f < s.length - 1 && cls(f + 1, big) === d) f++;
+            b = f;
+          }
+        }
+      }
+    }
+    return { sl: pos.line, sc: a, el: pos.line, ec: b };
+  };
+  if (key === 'w') return wordRange(false);
+  if (key === 'W') return wordRange(true);
+  if (key === '"' || key === "'" || key === '`') {
+    const pairs = [];
+    let open = -1;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === key) {
+        if (open < 0) open = i;
+        else { pairs.push([open, i]); open = -1; }
+      }
+    }
+    for (const [a, b] of pairs) {
+      if (col >= a && col <= b) {
+        return inner
+          ? { sl: pos.line, sc: a + 1, el: pos.line, ec: b - 1 }
+          : { sl: pos.line, sc: a, el: pos.line, ec: b };
+      }
+    }
+    return null;
+  }
+  const BR = {
+    '(': ['(', ')'], ')': ['(', ')'], 'b': ['(', ')'],
+    '[': ['[', ']'], ']': ['[', ']'],
+    '{': ['{', '}'], '}': ['{', '}'], 'B': ['{', '}'],
+    '<': ['<', '>'], '>': ['<', '>']
+  };
+  const br = BR[key];
+  if (!br) return null;
+  const oc = br[0], cc = br[1];
+  let depth = 0, o = -1;
+  for (let i = col; i >= 0; i--) {
+    if (s[i] === cc) depth++;
+    else if (s[i] === oc) { if (depth === 0) { o = i; break; } depth--; }
+  }
+  if (o < 0) return null;
+  let d2 = 0, c2 = -1;
+  for (let i = o + 1; i < s.length; i++) {
+    if (s[i] === oc) d2++;
+    else if (s[i] === cc) { if (d2 === 0) { c2 = i; break; } d2--; }
+  }
+  if (c2 < 0) return null;
+  return inner
+    ? { sl: pos.line, sc: o + 1, el: pos.line, ec: c2 - 1 }
+    : { sl: pos.line, sc: o, el: pos.line, ec: c2 };
+}
+function notesVimObjRange(r) {
+  const a = notesVimOff(r.sl, r.sc);
+  if (r.ec < r.sc && r.el === r.sl) {
+    return { linewise: false, a, b: a, sl: r.sl, sc: r.sc };
+  }
+  const b = notesVimOff(r.el, r.ec) + 1;
+  return { linewise: false, a, b, sl: r.sl, sc: r.sc };
+}
+function notesVimApplyObject(inner, key) {
+  const pos = notesVimClamp(notesVimCursor);
+  const r = notesVimObjectRange(inner, key, pos);
+  const op = notesVimOp;
+  notesVimClearPending();
+  if (!r) return;
+  if (op) {
+    notesVimApplyOp(op, notesVimObjRange(r));
+    return;
+  }
+  // Visual mode: anchor at the object's start, cursor at its end.
+  if (notesVimMode !== 'visual' && notesVimMode !== 'visual-line') return;
+  notesVimMode = 'visual';
+  notesVimAnchor = { line: r.sl, col: r.sc };
+  const empty = r.ec < r.sc && r.el === r.sl;
+  notesVimCursor = notesVimClamp(empty ? { line: r.sl, col: r.sc } : { line: r.el, col: r.ec });
+}
+
+// ---- operators and edits -----------------------------------------------------
+// range: {linewise:true, l1, l2} or {linewise:false, a, b, sl, sc}
+function notesVimApplyOp(op, range) {
+  if (!range) return;
+  if (op === 'y') {
+    if (range.linewise) {
+      notesVimReg = notesLines.slice(range.l1, range.l2 + 1).join('\n');
+      notesVimRegLine = true;
+      notesVimGoTo({ line: range.l1, col: notesVimFirstNonBlank(notesVimLine(range.l1)) });
+    } else {
+      notesVimReg = notesVimDoc().slice(range.a, range.b);
+      notesVimRegLine = false;
+      notesVimGoTo({ line: range.sl, col: range.sc });
+    }
+    return;
+  }
+  if (range.linewise) {
+    const n = range.l2 - range.l1 + 1;
+    notesPushUndo(range.l1, 0);
+    notesVimReg = notesLines.slice(range.l1, range.l2 + 1).join('\n');
+    notesVimRegLine = true;
+    if (op === 'c') {
+      notesLines.splice(range.l1, n, '');
+      notesVimSetDoc(notesLines.slice(), range.l1, 0);
+      notesVimEnterInsert({ line: range.l1, col: 0 });
+      return;
+    }
+    notesLines.splice(range.l1, n);
+    if (!notesLines.length) notesLines = [''];
+    const line = Math.min(range.l1, notesLines.length - 1);
+    notesVimSetDoc(notesLines.slice(), line, notesVimFirstNonBlank(notesVimLine(line)));
+    return;
+  }
+  const doc = notesVimDoc();
+  const a = Math.max(0, Math.min(range.a, doc.length));
+  const b = Math.max(a, Math.min(range.b, doc.length));
+  notesPushUndo(range.sl, range.sc);
+  notesVimReg = doc.slice(a, b);
+  notesVimRegLine = false;
+  const nextDoc = doc.slice(0, a) + doc.slice(b);
+  notesLines = nextDoc === '' ? [''] : nextDoc.split('\n');
+  notesVimSetDoc(notesLines.slice(), range.sl, range.sc);
+  if (op === 'c') notesVimEnterInsert({ line: range.sl, col: range.sc });
+}
+function notesVimDoLineOp() {
+  const op = notesVimOp;
+  const total = Math.max(1, parseInt(notesVimCount, 10) || 1) * Math.max(1, notesVimOpCount || 1);
+  notesVimClearPending();
+  const p = notesVimClamp(notesVimCursor);
+  const l2 = Math.min(notesLines.length - 1, p.line + total - 1);
+  notesVimApplyOp(op, { linewise: true, l1: p.line, l2 });
+}
+function notesVimYankLines(count) {
+  const p = notesVimClamp(notesVimCursor);
+  const l2 = Math.min(notesLines.length - 1, p.line + Math.max(1, count) - 1);
+  notesVimReg = notesLines.slice(p.line, l2 + 1).join('\n');
+  notesVimRegLine = true;
+}
+function notesVimDeleteChars(count) {
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  if (p.col >= s.length) return;
+  const n = Math.min(count, s.length - p.col);
+  notesPushUndo(p.line, p.col);
+  notesLines[p.line] = s.slice(0, p.col) + s.slice(p.col + n);
+  notesVimSetDoc(notesLines.slice(), p.line, p.col);
+}
+function notesVimDeleteBefore(count) {
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  if (p.col === 0) return;
+  const n = Math.min(count, p.col);
+  const start = p.col - n;
+  notesPushUndo(p.line, p.col);
+  notesLines[p.line] = s.slice(0, start) + s.slice(p.col);
+  notesVimSetDoc(notesLines.slice(), p.line, start);
+}
+function notesVimDeleteToEol() {
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  if (p.col >= s.length) return;
+  notesPushUndo(p.line, p.col);
+  notesLines[p.line] = s.slice(0, p.col);
+  notesVimSetDoc(notesLines.slice(), p.line, p.col);
+}
+function notesVimChangeToEol() {
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  notesPushUndo(p.line, p.col);
+  if (p.col < s.length) notesLines[p.line] = s.slice(0, p.col);
+  notesVimSetDoc(notesLines.slice(), p.line, p.col);
+  notesVimEnterInsert({ line: p.line, col: p.col });
+}
+function notesVimSubstitute(count) {
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  notesPushUndo(p.line, p.col);
+  const n = Math.min(Math.max(1, count), Math.max(0, s.length - p.col));
+  notesLines[p.line] = s.slice(0, p.col) + s.slice(p.col + n);
+  notesVimSetDoc(notesLines.slice(), p.line, p.col);
+  notesVimEnterInsert({ line: p.line, col: p.col });
+}
+function notesVimChangeLines(count) {
+  const p = notesVimClamp(notesVimCursor);
+  const l2 = Math.min(notesLines.length - 1, p.line + Math.max(1, count) - 1);
+  notesPushUndo(p.line, p.col);
+  notesVimReg = notesLines.slice(p.line, l2 + 1).join('\n');
+  notesVimRegLine = true;
+  notesLines.splice(p.line, l2 - p.line + 1, '');
+  notesVimSetDoc(notesLines.slice(), p.line, 0);
+  notesVimEnterInsert({ line: p.line, col: 0 });
+}
+function notesVimOpenLine(below) {
+  const p = notesVimClamp(notesVimCursor);
+  notesPushUndo(p.line, p.col);
+  const at = below ? p.line + 1 : p.line;
+  notesLines.splice(at, 0, '');
+  notesVimSetDoc(notesLines.slice(), at, 0);
+  notesVimEnterInsert({ line: at, col: 0 });
+}
+function notesVimReplace(ch) {
+  const n = Math.max(1, parseInt(notesVimCount, 10) || 1);
+  notesVimCount = '';
+  const p = notesVimClamp(notesVimCursor);
+  const s = notesVimLine(p.line);
+  if (p.col + n > s.length) return;
+  notesPushUndo(p.line, p.col);
+  notesLines[p.line] = s.slice(0, p.col) + ch.repeat(n) + s.slice(p.col + n);
+  notesVimSetDoc(notesLines.slice(), p.line, p.col + n - 1);
+}
+function notesVimPaste(before, count) {
+  if (!notesVimReg) return;
+  const from = notesVimClamp(notesVimCursor);
+  const reg = count > 1
+    ? (notesVimRegLine ? new Array(count).fill(notesVimReg).join('\n') : notesVimReg.repeat(count))
+    : notesVimReg;
+  notesPushUndo(from.line, from.col);
+  if (notesVimRegLine) {
+    const regLines = reg.split('\n');
+    const at = before ? from.line : from.line + 1;
+    notesLines.splice(at, 0, ...regLines);
+    notesVimSetDoc(notesLines.slice(), at, 0);
+    return;
+  }
+  const doc = notesVimDoc();
+  const line = notesVimLine(from.line);
+  let off = notesVimOff(from.line, from.col);
+  if (!before && from.col < line.length) off += 1;
+  const nextDoc = doc.slice(0, off) + reg + doc.slice(off);
+  notesLines = nextDoc.split('\n');
+  const pos = notesVimPosOfOffset(off);
+  notesVimSetDoc(notesLines.slice(), pos.line, pos.col);
+}
+function notesVimUndo(redo) {
+  notesVimClearPending();
+  notesVimAnchor = null;
+  notesVimMode = 'normal';
+  notesUndoStep(!!redo);
+  if (notesVimOn) {
+    notesVimSyncFromDom();
+    const ta = document.getElementById('editNotes');
+    if (ta) notesVimPaintCursor(ta);
+  }
+}
+
+// ---- visual mode -------------------------------------------------------------
+function notesVimVisualToRange() {
+  const cur = notesVimClamp(notesVimCursor);
+  const a = notesVimAnchor ? notesVimClamp(notesVimAnchor) : cur;
+  if (notesVimMode === 'visual-line') {
+    return { linewise: true, l1: Math.min(a.line, cur.line), l2: Math.max(a.line, cur.line) };
+  }
+  const o1 = notesVimOff(a.line, a.col);
+  const o2 = notesVimOff(cur.line, cur.col);
+  const forward = o2 >= o1;
+  return {
+    linewise: false,
+    a: Math.min(o1, o2),
+    b: Math.max(o1, o2) + 1,
+    sl: forward ? a.line : cur.line,
+    sc: forward ? a.col : cur.col
+  };
+}
+function notesVimVisualOp(op) {
+  const range = notesVimVisualToRange();
+  notesVimMode = 'normal';
+  notesVimAnchor = null;
+  notesVimClearPending();
+  notesVimApplyOp(op, range);
+}
+function notesVimVisualPaste() {
+  if (!notesVimReg) return;
+  const range = notesVimVisualToRange();
+  notesPushUndo(range.linewise ? range.l1 : range.sl, range.linewise ? 0 : range.sc);
+  notesVimMode = 'normal';
+  notesVimAnchor = null;
+  notesVimClearPending();
+  if (range.linewise) {
+    const regLines = notesVimRegLine ? notesVimReg.split('\n') : [notesVimReg];
+    notesLines.splice(range.l1, range.l2 - range.l1 + 1, ...regLines);
+    notesVimSetDoc(notesLines.slice(), range.l1, 0);
+    return;
+  }
+  const doc = notesVimDoc();
+  const a = Math.max(0, Math.min(range.a, doc.length));
+  const b = Math.max(a, Math.min(range.b, doc.length));
+  const nextDoc = doc.slice(0, a) + notesVimReg + doc.slice(b);
+  notesLines = nextDoc === '' ? [''] : nextDoc.split('\n');
+  const pos = notesVimPosOfOffset(a);
+  notesVimSetDoc(notesLines.slice(), pos.line, pos.col);
+}
+
+// ---- the key handler ---------------------------------------------------------
+function notesVimRunMotionOrOp(cmd) {
+  const raw = parseInt(notesVimCount, 10) || 0;
+  const op = notesVimOp;
+  const opCount = notesVimOpCount || 0;
+  const from = notesVimClamp(notesVimCursor);
+  if (op) {
+    const count = (raw && opCount) ? raw * opCount : (raw || opCount);
+    notesVimClearPending();
+    // vim: cw / cW on a word behave like ce / cE (the space after is kept).
+    let useCmd = cmd;
+    if (op === 'c' && (cmd === 'w' || cmd === 'W') && notesVimClassAt(from, cmd === 'W') !== 0) {
+      useCmd = cmd === 'W' ? 'E' : 'e';
+    }
+    const m = notesVimComputeMotion(useCmd, count, from);
+    if (m) notesVimApplyOp(op, notesVimMotionRange(from, m));
+    return;
+  }
+  notesVimClearPending();
+  const m = notesVimComputeMotion(cmd, raw, from);
+  if (!m) return;
+  notesVimGoTo({ line: m.line, col: m.col });
+}
+function notesVimKey(e) {
+  const handled = notesVimHandleKey(e);
+  if (handled) notesVimAfterKey();
+  return handled;
+}
+function notesVimHandleKey(e) {
+  let key = e.key;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod) {
+    if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (key === 'r' || key === 'R') && notesVimMode === 'normal') {
+      notesVimUndo(true);
+      return true;
+    }
+    return false;   // Ctrl/Cmd+Enter saves; other combos stay the browser's
+  }
+  if (e.altKey) return false;
+  if (key === 'ArrowLeft') key = 'h';
+  else if (key === 'ArrowRight') key = 'l';
+  else if (key === 'ArrowUp') key = 'k';
+  else if (key === 'ArrowDown') key = 'j';
+
+  if (key === 'Escape') {
+    if (notesVimMode === 'visual' || notesVimMode === 'visual-line') {
+      notesVimMode = 'normal';
+      notesVimAnchor = null;
+      notesVimClearPending();
+      return true;
+    }
+    if (notesVimCount || notesVimOp || notesVimPrefix || notesVimObj || notesVimLeader) {
+      notesVimClearPending();
+      return true;
+    }
+    return false;   // plain Esc: the modal's Esc leaves the notes editor
+  }
+
+  // Space is the vim leader here: Space v toggles vim off from normal mode.
+  if (key === ' ') {
+    if (notesVimLeader) { notesVimLeader = false; clearTimeout(notesVimLeaderTimer); return true; }
+    notesVimLeader = true;
+    clearTimeout(notesVimLeaderTimer);
+    notesVimLeaderTimer = setTimeout(() => { notesVimLeader = false; }, 800);
+    return true;
+  }
+  if (notesVimLeader) {
+    notesVimLeader = false;
+    clearTimeout(notesVimLeaderTimer);
+    if (key === 'v') { toggleNotesVim(); return true; }
+    // any other key runs as a command below
+  }
+
+  // Pending character commands: f/F/t/T, r, g (gg), and text objects (i/a).
+  if (notesVimPrefix === 'f' || notesVimPrefix === 'F' || notesVimPrefix === 't' || notesVimPrefix === 'T') {
+    const kind = notesVimPrefix;
+    notesVimPrefix = '';
+    if (key.length === 1) notesVimDoFind(kind, key, false);
+    else notesVimClearPending();
+    return true;
+  }
+  if (notesVimPrefix === 'r') {
+    notesVimPrefix = '';
+    if (key.length === 1) notesVimReplace(key);
+    else notesVimClearPending();
+    return true;
+  }
+  if (notesVimPrefix === 'g') {
+    notesVimPrefix = '';
+    if (key === 'g') notesVimRunMotionOrOp('gg');
+    else notesVimClearPending();
+    return true;
+  }
+  if (notesVimObj) {
+    const obj = notesVimObj;
+    notesVimObj = '';
+    notesVimApplyObject(obj === 'i', key);
+    return true;
+  }
+
+  // Counts.
+  if (/^[1-9]$/.test(key) || (key === '0' && notesVimCount)) {
+    notesVimCount += key;
+    notesVimChipUpdate();
+    return true;
+  }
+  if (key === '0') {
+    notesVimRunMotionOrOp('0');
+    return true;
+  }
+
+  if (notesVimMode === 'normal') {
+    if (key === 'd' || key === 'c' || key === 'y') {
+      if (notesVimOp) {
+        if (notesVimOp === key) notesVimDoLineOp();
+        else notesVimClearPending();
+        return true;
+      }
+      notesVimOp = key;
+      notesVimOpCount = parseInt(notesVimCount, 10) || 0;
+      notesVimCount = '';
+      return true;
+    }
+    if (notesVimOp) {
+      if (key === 'i' || key === 'a') { notesVimObj = key; return true; }
+      if (key === 'f' || key === 'F' || key === 't' || key === 'T') { notesVimPrefix = key; return true; }
+      if (key === 'g') { notesVimPrefix = 'g'; return true; }
+      if (key === ';' || key === ',') { notesVimRepeatFind(key === ';'); return true; }
+      if (NOTES_VIM_MOTIONS.includes(key)) { notesVimRunMotionOrOp(key); return true; }
+      notesVimClearPending();
+      return true;
+    }
+    const takeN = () => {
+      const n = Math.max(1, parseInt(notesVimCount, 10) || 1);
+      notesVimCount = '';
+      return n;
+    };
+    if (key === 'v') {
+      notesVimClearPending();
+      notesVimMode = 'visual';
+      notesVimAnchor = notesVimClamp(notesVimCursor);
+      return true;
+    }
+    if (key === 'V') {
+      notesVimClearPending();
+      notesVimMode = 'visual-line';
+      notesVimAnchor = notesVimClamp(notesVimCursor);
+      return true;
+    }
+    if (key === 'i') { notesVimEnterInsert(notesVimCursor); return true; }
+    if (key === 'a') {
+      const p = notesVimClamp(notesVimCursor);
+      notesVimEnterInsert({ line: p.line, col: Math.min(notesVimLine(p.line).length, p.col + 1) });
+      return true;
+    }
+    if (key === 'I') {
+      const p = notesVimClamp(notesVimCursor);
+      notesVimEnterInsert({ line: p.line, col: notesVimFirstNonBlank(notesVimLine(p.line)) });
+      return true;
+    }
+    if (key === 'A') {
+      const p = notesVimClamp(notesVimCursor);
+      notesVimEnterInsert({ line: p.line, col: notesVimLine(p.line).length });
+      return true;
+    }
+    if (key === 'o') { notesVimOpenLine(true); return true; }
+    if (key === 'O') { notesVimOpenLine(false); return true; }
+    if (key === 's') { notesVimSubstitute(takeN()); return true; }
+    if (key === 'S') { notesVimChangeLines(takeN()); return true; }
+    if (key === 'C') { notesVimChangeToEol(); return true; }
+    if (key === 'D') { notesVimDeleteToEol(); return true; }
+    if (key === 'Y') { notesVimYankLines(takeN()); return true; }
+    if (key === 'x') { notesVimDeleteChars(takeN()); return true; }
+    if (key === 'X') { notesVimDeleteBefore(takeN()); return true; }
+    if (key === 'p') { const n = takeN(); notesVimPaste(false, n); return true; }
+    if (key === 'P') { const n = takeN(); notesVimPaste(true, n); return true; }
+    if (key === 'r') { notesVimPrefix = 'r'; return true; }
+    if (key === 'f' || key === 'F' || key === 't' || key === 'T') { notesVimPrefix = key; return true; }
+    if (key === 'g') { notesVimPrefix = 'g'; return true; }
+    if (key === 'u') { notesVimUndo(false); return true; }
+    if (key === ';' || key === ',') { notesVimRepeatFind(key === ';'); return true; }
+    if (NOTES_VIM_MOTIONS.includes(key)) { notesVimRunMotionOrOp(key); return true; }
+    return true;   // no other key may type into the notes in normal mode
+  }
+
+  if (notesVimMode === 'visual' || notesVimMode === 'visual-line') {
+    if (key === 'v') {
+      if (notesVimMode === 'visual') { notesVimMode = 'normal'; notesVimAnchor = null; notesVimClearPending(); }
+      else notesVimMode = 'visual';
+      return true;
+    }
+    if (key === 'V') {
+      if (notesVimMode === 'visual-line') { notesVimMode = 'normal'; notesVimAnchor = null; notesVimClearPending(); }
+      else notesVimMode = 'visual-line';
+      return true;
+    }
+    if (key === 'o') {
+      const a = notesVimAnchor ? notesVimAnchor : notesVimCursor;
+      notesVimAnchor = notesVimClamp(notesVimCursor);
+      notesVimGoTo(a);
+      return true;
+    }
+    if (key === 'd' || key === 'x' || key === 'D' || key === 'X') { notesVimVisualOp('d'); return true; }
+    if (key === 'c' || key === 's' || key === 'S' || key === 'C') { notesVimVisualOp('c'); return true; }
+    if (key === 'y' || key === 'Y') { notesVimVisualOp('y'); return true; }
+    if (key === 'p' || key === 'P') { notesVimVisualPaste(); return true; }
+    if (key === 'i' || key === 'a') { notesVimObj = key; return true; }
+    if (key === 'f' || key === 'F' || key === 't' || key === 'T') { notesVimPrefix = key; return true; }
+    if (key === 'g') { notesVimPrefix = 'g'; return true; }
+    if (key === ';' || key === ',') { notesVimRepeatFind(key === ';'); return true; }
+    if (NOTES_VIM_MOTIONS.includes(key)) { notesVimRunMotionOrOp(key); return true; }
+    return true;
+  }
+  return true;
 }
 
 function uploadFiles(files) {
@@ -4099,6 +5162,15 @@ function handleKeyboard(e) {
     moveSelectedToColumn(Number(e.key) - 1);
     leader = false;
     if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
+    return;
+  }
+
+  // <leader>v toggles the notes editor's vim keys (Space then v).
+  if (leader && e.key === 'v' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
+    e.preventDefault();
+    leader = false;
+    if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
+    toggleNotesVim();
     return;
   }
 

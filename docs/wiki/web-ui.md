@@ -123,6 +123,30 @@ raw text never shows on lines you are not touching.
   `Delete` at the end pulls the line below up.
 - **Undo / redo:** `Ctrl+Z` or `Cmd+Z` undoes; `Ctrl+Shift+Z`, `Cmd+Shift+Z` or
   `Ctrl+Y` redoes. A burst of typing is one undo step.
+- **Vim keys:** `Space v` toggles a modal vim layer for the notes editor (off by
+  default, remembered per browser in `localStorage`; the `vim: off` / `NORMAL`
+  chip in the Notes header is a click toggle, and inside the notes normal mode
+  `Space v` toggles it off). On touch pointers the chip is hidden, the chord has
+  no keyboard to come from, and the mode is forced off, so a phone never gets
+  stuck in vim. Insert mode is the editor described above; `Esc` in insert mode
+  returns to normal mode, and `Esc` in normal mode leaves the notes editor.
+  Rendering is unchanged: only the line holding the cursor is raw markdown, and
+  the block cursor is the character under it.
+  - Modes: normal, visual (`v`), visual line (`V`), insert.
+  - Motions (with counts): `h` `j` `k` `l`, `w` `W` `b` `B` `e` `E`, `0` `^` `$`,
+    `gg` `G`, `f`/`F`/`t`/`T` then a character (`;` `,` repeat); arrows act as `hjkl`.
+  - Operators: `d` `c` `y` with any motion (`dw`, `d$`, `de`, `df"`…), doubled for
+    whole lines (`dd`, `cc`, `yy`), plus `x` `X` `D` `C` `s` `S` `r` `Y`, paste
+    `p` `P`, undo `u`, redo `Ctrl-r` (the editor's undo steps).
+  - Text objects after an operator or in visual mode: `iw` `aw` `iW` `aW`, quotes
+    `i"` `a"` `i'` `a'`, brackets `i(` `a(` `i[` `a[` `i{` `a{` (also `i)` `i]` `i}`);
+    quotes and brackets are searched on the current line.
+  - Insert entries: `i` `I` `a` `A` `o` `O`; `s` `S` `C` and `c` delete and enter insert.
+  - Visual: `v` (charwise) and `V` (linewise) with motions, `o` swaps the ends, then
+    `d` `c` `y` `p`; `i`/`a` plus an object selects it. A vim selection can span lines
+    (rendered lines outside the active one are marked).
+  - Not included: search (`/` `?`), macros, dot-repeat (`.`), named registers,
+    marks, ex commands (`:`), blockwise visual (`Ctrl-v`).
 - **Save:** `Ctrl+Enter` / `Cmd+Enter` saves and closes, as before. The **Save**
   button does the same. To insert a line with a modifier, use `Shift+Enter` or
   `Ctrl+Shift+Enter`: those never save. `Esc` leaves the text box and keeps the
@@ -135,8 +159,9 @@ raw text never shows on lines you are not touching.
 - **Links:** a plain click on a link edits its line. `Ctrl`/`Cmd`+click opens it.
 - The rendering is the same server-side renderer as the full preview, so raw
   HTML is dropped and unsafe link schemes are not turned into links.
-- Limitation: a selection cannot span lines in the live editor. `Ctrl+A` in the
-  notes selects only the line (or `$$` block) being edited.
+- Limitation: a mouse selection cannot span lines in the live editor. `Ctrl+A` in the
+  notes selects only the line (or `$$` block) being edited. With vim keys on, visual
+  mode (`v`/`V`) can select across lines.
 
 
 ### Log Input
@@ -172,6 +197,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
 - `i`: Insert mode (focus input)
+- `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
 - `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line
 - `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). A status changed in the Details section asks for the same commit message the board's moves ask for; cancelling it saves nothing
