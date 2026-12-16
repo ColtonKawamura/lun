@@ -131,7 +131,8 @@ raw text never shows on lines you are not touching.
   stuck in vim. Insert mode is the editor described above; `Esc` in insert mode
   returns to normal mode, and `Esc` in normal mode leaves the notes editor.
   Rendering is unchanged: only the line holding the cursor is raw markdown, and
-  the block cursor is the character under it.
+  the block cursor is the character under it. The TUI has no vim layer; `Space v`
+  acts on the web board only.
   - Modes: normal, visual (`v`), visual line (`V`), insert.
   - Motions (with counts): `h` `j` `k` `l`, `w` `W` `b` `B` `e` `E`, `0` `^` `$`,
     `gg` `G`, `f`/`F`/`t`/`T` then a character (`;` `,` repeat); arrows act as `hjkl`.
@@ -196,7 +197,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 ### Modal Fields
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
-- `i`: Insert mode (focus input)
+- `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
 - `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line

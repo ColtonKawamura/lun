@@ -858,7 +858,7 @@ body {
 .notes-vim-chip { font: 10.5px var(--mono); color: var(--text-muted); background: transparent; border: 1px solid rgba(255,255,255,0.14); border-radius: 4px; padding: 1px 7px; cursor: pointer; line-height: 1.45; white-space: nowrap; }
 .notes-vim-chip.on { color: var(--accent-light); border-color: var(--accent); }
 .notes-live .nu.nu-vimsel { background: rgba(124, 92, 255, 0.22); border-radius: 5px; }
-@media (pointer: coarse) { .notes-vim-chip { display: none !important; } }
+@media (pointer: coarse) { .notes-vim-chip, .notes-hint-vim { display: none !important; } }
 .notes-live .nu-h1 { font-size: 1.5em; font-weight: 700; line-height: 1.3; margin: 0.35em 0 0.15em; }
 .notes-live .nu-h2 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin: 0.3em 0 0.12em; }
 .notes-live .nu-h3 { font-size: 1.15em; font-weight: 700; line-height: 1.3; margin: 0.25em 0 0.1em; }
@@ -1542,7 +1542,7 @@ body {
           <button type="button" class="notes-vim-chip" id="notesVimChip" title="Space v toggles vim keys in the notes editor (desktop only)">vim: off</button>
         </div>
         <div class="notes-live" id="notesLive" role="textbox" aria-multiline="true" aria-label="Notes"></div>
-        <div class="notes-hint">Click a line to edit it. Enter or Shift+Enter: new line. Ctrl/Cmd+Enter: save. Esc: stop editing. Space v: vim keys (desktop).</div>
+        <div class="notes-hint">Click a line to edit it. Enter or Shift+Enter: new line. Ctrl/Cmd+Enter: save. <span id="notesEscHint">Esc: stop editing.</span><span class="notes-hint-vim"> Space v: vim keys (desktop).</span></div>
       </div>
 
       <div class="log-input-row">
@@ -3552,6 +3552,11 @@ function onNotesKeydown(e) {
       if (notesVimKey(e)) {
         e.preventDefault();
         e.stopPropagation();
+      } else if (!notesVimPassThrough(e)) {
+        // No browser text binding (paste, cut, Option chords, Ctrl-K) may edit
+        // the notes outside insert mode; only the save shortcut and the
+        // browser's own menu shortcuts are left alone.
+        e.preventDefault();
       }
       return;
     }
@@ -3777,6 +3782,24 @@ let notesVimLeaderTimer = null;
 function notesVimCoarse() {
   return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 }
+// Keys left to the browser (or to handleKeyboard) in normal and visual mode:
+// the save shortcut and the menu/browser shortcuts that never edit the textarea.
+function notesVimPassThrough(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (!mod) return false;
+  if (!e.shiftKey && !e.altKey && e.key === 'Enter') return true;   // Ctrl/Cmd+Enter saves
+  if (e.altKey) return false;
+  if (e.metaKey && !e.ctrlKey) {
+    const k = String(e.key).toLowerCase();
+    if (['r', 'w', 't', 'n', 'q', 'h', 'm', 'l', 'f', 'p', 'c'].includes(k)) return true;
+    return false;
+  }
+  if (e.ctrlKey && !e.metaKey) {
+    if (e.key === 'Tab' || e.key === 'PageUp' || e.key === 'PageDown') return true;
+    return false;
+  }
+  return false;
+}
 function notesVimInit() {
   try { notesVimOn = localStorage.getItem(NOTES_VIM_KEY) === '1'; } catch (e) { notesVimOn = false; }
   if (notesVimCoarse()) notesVimOn = false;   // touch-first screens never get vim keys
@@ -3799,6 +3822,8 @@ function notesVimReset() {
   notesVimChipUpdate();
 }
 function notesVimChipUpdate() {
+  const escHint = document.getElementById('notesEscHint');
+  if (escHint) escHint.textContent = notesVimOn ? 'Esc: back to normal mode, then leave the notes.' : 'Esc: stop editing.';
   const chip = document.getElementById('notesVimChip');
   if (!chip) return;
   if (!notesVimOn) {
@@ -3823,6 +3848,7 @@ function toggleNotesVim() {
   notesVimClearPending();
   notesVimAnchor = null;
   notesVimMode = notesVimOn ? 'normal' : 'insert';
+  if (!notesVimOn) notesVimClearSel();
   const ta = document.getElementById('editNotes');
   if (ta && document.activeElement === ta) {
     if (notesVimOn) {
@@ -3879,6 +3905,10 @@ function notesVimSyncFromDom() {
 }
 
 // ---- painting the cursor / selection --------------------------------------
+function notesVimClearSel() {
+  const box = document.getElementById('notesLive');
+  if (box) Array.from(box.children).forEach(el => el.classList.remove('nu-vimsel'));
+}
 function notesVimPaintCursor(ta) {
   if (!ta) return;
   const u = notesUnits[notesActive];
@@ -3886,6 +3916,7 @@ function notesVimPaintCursor(ta) {
   if (notesVimMode === 'normal') {
     const p = notesVimClamp(notesVimCursor);
     notesVimCursor = p;
+    notesVimClearSel();
     const off = notesOffsetOf(u, p.line, p.col);
     const len = notesVimLine(p.line).length;
     ta.setSelectionRange(off, p.col < len ? off + 1 : off);
@@ -4205,11 +4236,14 @@ function notesVimMotionRange(from, m) {
     tCol = notesVimLine(tLine).length;
   }
   const toOff = notesVimOff(tLine, tCol);
+  // An inclusive motion onto an empty line has no character to include, so it
+  // must not swallow that line's newline (vim: d$ on an empty line is a no-op).
+  const inclusive = m.inclusive && notesVimLine(tLine).length > 0;
   if (toOff >= fromOff) {
     return {
       linewise: false,
       a: fromOff,
-      b: m.inclusive ? Math.min(toOff + 1, docLen) : Math.min(toOff, docLen),
+      b: inclusive ? Math.min(toOff + 1, docLen) : Math.min(toOff, docLen),
       sl: from.line, sc: from.col
     };
   }
@@ -4549,10 +4583,19 @@ function notesVimRunMotionOrOp(cmd) {
   if (op) {
     const count = (raw && opCount) ? raw * opCount : (raw || opCount);
     notesVimClearPending();
-    // vim: cw / cW on a word behave like ce / cE (the space after is kept).
+    // vim: cw / cW on a word behave like ce / cE (the space after is kept),
+    // except on the last character of a word, where cw changes just that one
+    // character ('ab cd' from 'b' -> 'aX cd', not 'a').
     let useCmd = cmd;
     if (op === 'c' && (cmd === 'w' || cmd === 'W') && notesVimClassAt(from, cmd === 'W') !== 0) {
-      useCmd = cmd === 'W' ? 'E' : 'e';
+      const big = cmd === 'W';
+      const s = notesVimLine(from.line);
+      const sameNext = from.col + 1 < s.length && notesVimClass(s[from.col + 1], big) === notesVimClassAt(from, big);
+      if (!sameNext) {
+        notesVimApplyOp(op, notesVimMotionRange(from, { line: from.line, col: from.col, linewise: false, inclusive: true }));
+        return;
+      }
+      useCmd = big ? 'E' : 'e';
     }
     const m = notesVimComputeMotion(useCmd, count, from);
     if (m) notesVimApplyOp(op, notesVimMotionRange(from, m));
@@ -4576,9 +4619,13 @@ function notesVimHandleKey(e) {
       notesVimUndo(true);
       return true;
     }
-    return false;   // Ctrl/Cmd+Enter saves; other combos stay the browser's
+    if (!e.altKey && (key === 'z' || key === 'Z')) {
+      notesVimUndo(e.shiftKey);   // Cmd/Ctrl+Z undoes, with Shift redoes (as in insert mode)
+      return true;
+    }
+    return false;   // caller decides: save and browser menu keys pass, the rest is prevented
   }
-  if (e.altKey) return false;
+  if (e.altKey) return true;   // Option chords must never type into the notes in normal mode
   if (key === 'ArrowLeft') key = 'h';
   else if (key === 'ArrowRight') key = 'l';
   else if (key === 'ArrowUp') key = 'k';
@@ -4598,22 +4645,8 @@ function notesVimHandleKey(e) {
     return false;   // plain Esc: the modal's Esc leaves the notes editor
   }
 
-  // Space is the vim leader here: Space v toggles vim off from normal mode.
-  if (key === ' ') {
-    if (notesVimLeader) { notesVimLeader = false; clearTimeout(notesVimLeaderTimer); return true; }
-    notesVimLeader = true;
-    clearTimeout(notesVimLeaderTimer);
-    notesVimLeaderTimer = setTimeout(() => { notesVimLeader = false; }, 800);
-    return true;
-  }
-  if (notesVimLeader) {
-    notesVimLeader = false;
-    clearTimeout(notesVimLeaderTimer);
-    if (key === 'v') { toggleNotesVim(); return true; }
-    // any other key runs as a command below
-  }
-
-  // Pending character commands: f/F/t/T, r, g (gg), and text objects (i/a).
+  // Pending character commands first: f/F/t/T, r, g (gg), and text objects
+  // (i/a), so Space is a plain target after f/t/r rather than the leader.
   if (notesVimPrefix === 'f' || notesVimPrefix === 'F' || notesVimPrefix === 't' || notesVimPrefix === 'T') {
     const kind = notesVimPrefix;
     notesVimPrefix = '';
@@ -4638,6 +4671,21 @@ function notesVimHandleKey(e) {
     notesVimObj = '';
     notesVimApplyObject(obj === 'i', key);
     return true;
+  }
+
+  // Space is the vim leader here: Space v toggles vim off from normal mode.
+  if (key === ' ') {
+    if (notesVimLeader) { notesVimLeader = false; clearTimeout(notesVimLeaderTimer); return true; }
+    notesVimLeader = true;
+    clearTimeout(notesVimLeaderTimer);
+    notesVimLeaderTimer = setTimeout(() => { notesVimLeader = false; }, 800);
+    return true;
+  }
+  if (notesVimLeader) {
+    notesVimLeader = false;
+    clearTimeout(notesVimLeaderTimer);
+    if (key === 'v') { toggleNotesVim(); return true; }
+    // any other key runs as a command below
   }
 
   // Counts.
