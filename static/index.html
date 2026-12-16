@@ -3607,6 +3607,23 @@ function onNotesKeydown(e) {
   }
 }
 
+// Default editing that arrives without a keydown (context-menu paste or cut,
+// Edit menu, drag-and-drop text, execCommand) is cancelled outside insert mode,
+// so nothing can change the notes while normal or visual mode holds the keys.
+function onNotesBeforeInput(e) {
+  if (!notesVimOn || notesVimMode === 'insert') return;
+  if (e.target && e.target.id === 'editNotes') e.preventDefault();
+}
+function onNotesPasteCut(e) {
+  if (!notesVimOn || notesVimMode === 'insert') return;
+  if (e.target && e.target.id === 'editNotes') e.preventDefault();
+}
+function onNotesDrop(e) {
+  if (!notesVimOn || notesVimMode === 'insert') return;
+  const box = document.getElementById('notesLive');
+  if (box && e.target && box.contains(e.target)) e.preventDefault();
+}
+
 function onNotesInput(e) {
   const ta = e.target;
   if (!ta || ta.id !== 'editNotes' || e.isComposing) return;
@@ -3742,6 +3759,10 @@ function setupNotesEditor() {
   box.addEventListener('focusin', onNotesFocusIn);
   box.addEventListener('focusout', onNotesFocusOut);
   box.addEventListener('click', onNotesClick);
+  box.addEventListener('beforeinput', onNotesBeforeInput);
+  box.addEventListener('paste', onNotesPasteCut);
+  box.addEventListener('cut', onNotesPasteCut);
+  box.addEventListener('drop', onNotesDrop);
   window.addEventListener('resize', () => {
     const ta = document.getElementById('editNotes');
     if (ta) notesAutosize(ta);
@@ -3785,13 +3806,15 @@ function notesVimCoarse() {
 // Keys left to the browser (or to handleKeyboard) in normal and visual mode:
 // the save shortcut and the menu/browser shortcuts that never edit the textarea.
 function notesVimPassThrough(e) {
+  if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey) return true;   // Tab still leaves the notes
   const mod = e.ctrlKey || e.metaKey;
   if (!mod) return false;
   if (!e.shiftKey && !e.altKey && e.key === 'Enter') return true;   // Ctrl/Cmd+Enter saves
-  if (e.altKey) return false;
   if (e.metaKey && !e.ctrlKey) {
+    if (e.altKey) return e.key === 'ArrowLeft' || e.key === 'ArrowRight';   // Cmd+Option+Arrow: switch tabs
+    if (e.shiftKey && (e.key === '[' || e.key === ']')) return true;        // Cmd+Shift+[ / ]: switch tabs
     const k = String(e.key).toLowerCase();
-    if (['r', 'w', 't', 'n', 'q', 'h', 'm', 'l', 'f', 'p', 'c'].includes(k)) return true;
+    if (['r', 'w', 't', 'n', 'q', 'h', 'm', 'l', 'f', 'p', 'c', 'o', 's', 'g'].includes(k)) return true;
     return false;
   }
   if (e.ctrlKey && !e.metaKey) {
@@ -4164,7 +4187,10 @@ function notesVimComputeMotion(cmd, count, pos) {
     case 'E': return Object.assign(notesVimWordEnd(pos, n, true), { linewise: false, inclusive: true });
     case '0': return { line: pos.line, col: 0, linewise: false, inclusive: false };
     case '^': return { line: pos.line, col: notesVimFirstNonBlank(s), linewise: false, inclusive: false };
-    case '$': return { line: pos.line, col: Math.max(s.length - 1, 0), linewise: false, inclusive: true };
+    case '$': {
+      const line = Math.min(notesLines.length - 1, pos.line + n - 1);
+      return { line, col: Math.max(notesVimLine(line).length - 1, 0), linewise: false, inclusive: true };
+    }
     case 'G': {
       const line = count ? Math.min(count - 1, notesLines.length - 1) : notesLines.length - 1;
       return { line, col: notesVimFirstNonBlank(notesVimLine(line)), linewise: true };
@@ -4581,21 +4607,23 @@ function notesVimRunMotionOrOp(cmd) {
   const opCount = notesVimOpCount || 0;
   const from = notesVimClamp(notesVimCursor);
   if (op) {
-    const count = (raw && opCount) ? raw * opCount : (raw || opCount);
+    let count = (raw && opCount) ? raw * opCount : (raw || opCount);
     notesVimClearPending();
     // vim: cw / cW on a word behave like ce / cE (the space after is kept),
-    // except on the last character of a word, where cw changes just that one
-    // character ('ab cd' from 'b' -> 'aX cd', not 'a').
+    // except on the last character of a word: there cw changes that one
+    // character ('ab cd' from 'b' -> 'aX cd'), and a count still reaches the
+    // end of the following word(s) ('ab cd ef' 2cw from 'b' -> 'aX ef').
     let useCmd = cmd;
     if (op === 'c' && (cmd === 'w' || cmd === 'W') && notesVimClassAt(from, cmd === 'W') !== 0) {
       const big = cmd === 'W';
       const s = notesVimLine(from.line);
       const sameNext = from.col + 1 < s.length && notesVimClass(s[from.col + 1], big) === notesVimClassAt(from, big);
-      if (!sameNext) {
+      if (!sameNext && count <= 1) {
         notesVimApplyOp(op, notesVimMotionRange(from, { line: from.line, col: from.col, linewise: false, inclusive: true }));
         return;
       }
       useCmd = big ? 'E' : 'e';
+      if (!sameNext) count -= 1;   // counted cw: the cursor character plus count-1 words
     }
     const m = notesVimComputeMotion(useCmd, count, from);
     if (m) notesVimApplyOp(op, notesVimMotionRange(from, m));
