@@ -118,9 +118,12 @@ board's host.
 The same happens when lun runs as another account than the one that opened
 the terminal (`su -l other`, `sudo`): the opener would launch in the other
 account's login session, which is not the desktop you are looking at. `su -l`
-also clears the `SSH_*` variables, so the TUI tells this case apart by the
-terminal's owner: a terminal owned by another account than the one lun runs
-as takes the OSC 8 + OSC 52 path.
+also clears the `SSH_*` variables, so the TUI tells this case apart by
+ownership: a terminal owned by another account than the one lun runs as, or
+(macOS) an account at the screen (the owner of `/dev/console`) that is not
+the one lun runs as, takes the OSC 8 + OSC 52 path. The second check also
+covers a terminal opened after `su`, such as `:Lun` in nvim's terminal or a
+`tmux` started inside the switched account.
 
 ### Delete
 

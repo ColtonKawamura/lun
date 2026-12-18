@@ -1936,6 +1936,22 @@ const DEFAULT_OPENER: &str = "open";
 #[cfg(target_os = "linux")]
 const DEFAULT_OPENER: &str = "xdg-open";
 
+/// The account whose desktop the OS opener shows things on, when the
+/// platform can say. On macOS that is the owner of `/dev/console`: the
+/// account logged in at the screen (with fast user switching, the active
+/// one). `open` run by any other account launches in that account's own
+/// login session, out of sight, or nowhere. Linux has no single owner to
+/// ask, so the TUI relies on its terminal-owner and SSH checks there.
+#[cfg(target_os = "macos")]
+pub fn screen_owner_uid() -> Option<u32> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata("/dev/console").ok().map(|m| m.uid())
+}
+#[cfg(target_os = "linux")]
+pub fn screen_owner_uid() -> Option<u32> {
+    None
+}
+
 pub fn open_target(target: &str) -> Result<()> {
     validate_open_target(target)?;
     let opener = std::env::var("LUN_OPEN_BIN").unwrap_or_else(|_| DEFAULT_OPENER.to_string());

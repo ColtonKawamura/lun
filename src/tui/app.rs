@@ -656,23 +656,39 @@ impl App {
     }
 
     /// True when `open` would launch on a desktop the person is not looking
-    /// at: the far side of an SSH connection, or a terminal that belongs to
-    /// another account (`su -l other`, `sudo`), where the opener runs in the
-    /// other account's login session.
+    /// at: the far side of an SSH connection, a terminal that belongs to
+    /// another account (`su -l other`, `sudo`), or (macOS) a process whose
+    /// account is not the one at the screen, which also covers a terminal
+    /// opened later inside the switched account (nvim's `:terminal`, a
+    /// `tmux` started after `su`). The opener would run in that account's
+    /// own login session.
     pub fn detect_remote() -> bool {
         let ssh = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
             .iter()
             .any(|k| std::env::var_os(k).is_some());
-        Self::remote_from(ssh, super::tty::terminal_owner_uid(), super::tty::current_uid())
+        Self::remote_from(
+            ssh,
+            super::tty::terminal_owner_uid(),
+            crate::cli::screen_owner_uid(),
+            super::tty::current_uid(),
+        )
     }
 
     /// The decision behind [`App::detect_remote`], with its inputs passed in:
     /// whether an `SSH_*` variable is set, the uid that owns the terminal
-    /// (`None` when there is none), and the uid this process runs as.
-    /// `su -l` wipes the `SSH_*` variables, so the terminal's owner is what
-    /// still tells a switched account from the one whose window it is.
-    pub fn remote_from(ssh_env: bool, terminal_owner: Option<u32>, uid: u32) -> bool {
-        ssh_env || terminal_owner.is_some_and(|owner| owner != uid)
+    /// (`None` when there is none), the uid whose desktop the opener shows
+    /// things on (`None` where the platform cannot say), and the uid this
+    /// process runs as. `su -l` wipes the `SSH_*` variables, so the two
+    /// owners are what still tell a switched account from the one whose
+    /// window it is.
+    pub fn remote_from(
+        ssh_env: bool,
+        terminal_owner: Option<u32>,
+        screen_owner: Option<u32>,
+        uid: u32,
+    ) -> bool {
+        let another = |owner: Option<u32>| owner.is_some_and(|owner| owner != uid);
+        ssh_env || another(terminal_owner) || another(screen_owner)
     }
 
     pub fn form(&self) -> Option<&FormState> {

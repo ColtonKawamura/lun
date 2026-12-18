@@ -119,26 +119,51 @@ fn the_backend_writes_and_closes_osc8() {
 }
 
 /// `su -l hermes` from colton's terminal: the shell runs as hermes (502) on a
-/// terminal colton (501) owns, and `su -l` has wiped every `SSH_*` variable.
-/// `open` would launch in hermes's login session, which is not on screen, so
-/// the TUI must take the same path as over SSH.
+/// terminal colton (501) owns, colton (501) is the account at the screen, and
+/// `su -l` has wiped every `SSH_*` variable. `open` would launch in hermes's
+/// login session, which is not on screen, so the TUI must take the same path
+/// as over SSH.
 #[test]
 fn a_terminal_owned_by_another_account_takes_the_ssh_link_path() {
-    assert!(App::remote_from(false, Some(501), 502));
-    // The terminal's own account: local, the opener runs.
-    assert!(!App::remote_from(false, Some(501), 501));
-    // No terminal at all (piped, scheduled): nothing to compare, stay local.
-    assert!(!App::remote_from(false, None, 502));
+    assert!(App::remote_from(false, Some(501), Some(501), 502));
+    // Linux: no screen owner to ask, the terminal's owner alone decides.
+    assert!(App::remote_from(false, Some(501), None, 502));
+    // The terminal's own account at its own screen: local, the opener runs.
+    assert!(!App::remote_from(false, Some(501), Some(501), 501));
+    assert!(!App::remote_from(false, Some(501), None, 501));
+    // No terminal and no screen owner (piped, scheduled, Linux): stay local.
+    assert!(!App::remote_from(false, None, None, 502));
     // An SSH session decides on its own, with or without a terminal.
-    assert!(App::remote_from(true, Some(502), 502));
-    assert!(App::remote_from(true, None, 502));
+    assert!(App::remote_from(true, Some(502), Some(502), 502));
+    assert!(App::remote_from(true, None, None, 502));
 
     // The flag that decision sets is the one `open_link` reads: copied and
     // painted, not opened.
     let (mut app, _key, uri) = app_with_link("su");
-    app.remote = App::remote_from(false, Some(501), 502);
+    app.remote = App::remote_from(false, Some(501), Some(501), 502);
     app.update_layout(Rect::new(0, 0, 160, 45));
     app.open_first_link();
     assert_eq!(app.clipboard_request.as_deref(), Some(uri.as_str()));
     assert_eq!(app.link_hint.as_deref(), Some(uri.as_str()));
+}
+
+/// `:Lun` inside nvim (or a `tmux` started) after `su -l hermes`: nvim's
+/// terminal is a new one, owned by hermes, so the terminal check sees
+/// nothing wrong. The account at the screen is still colton, and that is
+/// what keeps the opener from launching in hermes's session.
+#[test]
+fn a_terminal_opened_after_su_is_caught_by_the_screen_owner() {
+    assert!(App::remote_from(false, Some(502), Some(501), 502));
+    // Colton's own terminal and screen, without su: local.
+    assert!(!App::remote_from(false, Some(501), Some(501), 501));
+}
+
+/// On macOS the screen owner is the owner of `/dev/console`; where the
+/// platform has no answer it is `None`.
+#[test]
+fn the_screen_owner_is_the_console_owner_when_the_platform_has_one() {
+    use std::os::unix::fs::MetadataExt;
+    if let Some(owner) = lun::cli::screen_owner_uid() {
+        assert_eq!(owner, std::fs::metadata("/dev/console").unwrap().uid());
+    }
 }

@@ -42,10 +42,11 @@ TUI
 - `src/tui/modal.rs`: the task window's rows, sections and painting.
 - `src/tui/render.rs`: paints one frame into a buffer. No IO (its header says so).
 - `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, OSC 8 hyperlinks per cell, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore, and the terminal's owner (`fstat` through std) against the process's `getuid`.
-- Over SSH, and on a terminal another account owns (`su -l`, `sudo`), the
-  TUI never runs the local opener: links are OSC 8 hyperlinks plus an OSC 52
-  clipboard copy, so the viewer's terminal opens them on the viewer's machine
-  and in the viewer's account (`DECISIONS.md` #64, #70). `App::detect_remote`
+- Over SSH, on a terminal another account owns (`su -l`, `sudo`), and (macOS)
+  when the account at the screen is not the one lun runs as, the TUI never
+  runs the local opener: links are OSC 8 hyperlinks plus an OSC 52 clipboard
+  copy, so the viewer's terminal opens them on the viewer's machine and in
+  the viewer's account (`DECISIONS.md` #64, #70). `App::detect_remote`
   decides once at startup; `App::remote_from` is the pure rule it applies.
 
 Other
@@ -69,7 +70,7 @@ the OS-specific code lives in four files and nowhere else.
 | Terminal: raw mode, window size | `src/tui/tty.rs` | `struct termios` 72 bytes (`u64` flags, `c_cc[20]`, `u64` speeds); `TIOCGWINSZ` `0x40087468` | `struct termios` 60 bytes (`u32` flags, `c_line`, `c_cc[32]`, `u32` speeds); `TIOCGWINSZ` `0x5413` |
 | Signals: restore-on-exit, SIGWINCH | `src/tui/tty.rs` | `sigaction` (16-byte struct: handler, 32-bit mask, flags) | `signal(2)` plus `siginterrupt(SIGWINCH, 1)`, so there is no `sigset_t` layout to get wrong |
 | Listening socket | `src/http/socket.rs` | `AF_INET6` 30, `SOL_SOCKET` `0xffff`, `SO_REUSEADDR` 4, `sockaddr_in`/`sockaddr_in6` with a leading length byte | `AF_INET6` 10, `SOL_SOCKET` 1, `SO_REUSEADDR` 2, no length byte |
-| URI and file opener | `src/cli.rs` (`DEFAULT_OPENER`) | `open` | `xdg-open` |
+| URI and file opener | `src/cli.rs` (`DEFAULT_OPENER`, `screen_owner_uid`) | `open`; the account at the screen is the owner of `/dev/console` | `xdg-open`; no screen owner to ask (`None`) |
 | SQLite engine | `src/sqlite.rs` | `/usr/lib/libsqlite3.dylib` | `libsqlite3.so`, from the `sqlite3` development package |
 
 Rules this layer keeps:
