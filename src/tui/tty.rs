@@ -8,7 +8,10 @@
 //!   [`disable_raw_mode`] and the leave sequences itself), error return, panic
 //!   (a panic hook), and fatal signals (SIGHUP, SIGINT, SIGQUIT, SIGTERM: the
 //!   handler restores, resets the signal to its default and re-raises it);
-//! - SIGWINCH as an atomic flag that wakes the event poll.
+//! - SIGWINCH as an atomic flag that wakes the event poll;
+//! - who owns the terminal (`fstat` through std's `File::metadata`) and which
+//!   account the process runs as (`getuid`), so the TUI can tell a terminal
+//!   another account opened (`su -l`, `sudo`) from its own.
 //!
 //! Unsafe code is limited to the FFI calls below. Each has the documented C
 //! signature and is called with a pointer to a live, correctly sized value.
@@ -28,6 +31,8 @@ use std::cell::UnsafeCell;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::raw::{c_int, c_uint, c_ulong, c_void};
+use std::os::fd::AsFd;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::io::AsRawFd;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
@@ -174,6 +179,9 @@ mod sys {
         #[cfg(target_os = "linux")]
         pub fn siginterrupt(sig: c_int, flag: c_int) -> c_int;
         pub fn raise(sig: c_int) -> c_int;
+        // `uid_t` is an unsigned 32-bit integer in both C libraries, and
+        // getuid has no struct to lay out and cannot fail.
+        pub fn getuid() -> u32;
     }
 
     /// The `winsize` for `fd`, from `TIOCGWINSZ`.
@@ -222,6 +230,36 @@ pub(crate) fn tty_fd() -> io::Result<c_int> {
         *guard = Some(OpenOptions::new().read(true).write(true).open("/dev/tty")?);
     }
     Ok(guard.as_ref().map(|f| f.as_raw_fd()).unwrap_or(-1))
+}
+
+/// The account this process runs as.
+pub(crate) fn current_uid() -> u32 {
+    // SAFETY: getuid takes no arguments, touches no memory and cannot fail.
+    unsafe { sys::getuid() }
+}
+
+/// The account that owns the file open on `fd` (`fstat` on a duplicate of
+/// the descriptor, so the caller's descriptor is left alone).
+pub(crate) fn owner_uid(fd: impl AsFd) -> io::Result<u32> {
+    let file = File::from(fd.as_fd().try_clone_to_owned()?);
+    Ok(file.metadata()?.uid())
+}
+
+/// The account that owns the terminal this process draws on: the first of
+/// stdout, stdin and stderr that is a terminal, or `None` when none is.
+///
+/// A terminal belongs to the account that opened it, and `su -l other` (or
+/// `sudo`) keeps it: the shell and everything started from it run as
+/// `other` on a terminal the first account still owns. That first account is
+/// the one whose desktop shows the window.
+pub(crate) fn terminal_owner_uid() -> Option<u32> {
+    let (out, inp, err) = (io::stdout(), io::stdin(), io::stderr());
+    let owner = [out.as_fd(), inp.as_fd(), err.as_fd()]
+        .into_iter()
+        // SAFETY: isatty only inspects the descriptor number it is given.
+        .find(|fd| unsafe { sys::isatty(fd.as_raw_fd()) } == 1)
+        .and_then(|fd| owner_uid(fd).ok());
+    owner
 }
 
 /// Whether the terminal is in raw mode (set by `enable_raw_mode`).
@@ -578,6 +616,37 @@ mod tests {
         assert_eq!(std::mem::size_of::<Termios>(), 60);
         assert_eq!(std::mem::size_of::<Winsize>(), 8);
         assert_eq!(std::mem::size_of::<PollFd>(), 8);
+    }
+
+    /// The owner check reads the real `fstat` owner and compares it with the
+    /// real `getuid`: a file this process made is its own, and `/` belongs to
+    /// root, which is another account unless the tests run as root.
+    #[test]
+    fn owner_uid_reads_the_file_owner_and_getuid_the_account() {
+        let path = std::env::temp_dir().join(format!("lun-tty-owner-{}", std::process::id()));
+        std::fs::write(&path, b"x").unwrap();
+        let mine = File::open(&path).unwrap();
+        assert_eq!(owner_uid(&mine).unwrap(), current_uid());
+        let _ = std::fs::remove_file(&path);
+
+        let root_dir = File::open("/").unwrap();
+        assert_eq!(owner_uid(&root_dir).unwrap(), 0);
+        if current_uid() != 0 {
+            assert_ne!(owner_uid(&root_dir).unwrap(), current_uid());
+        }
+    }
+
+    /// No terminal on any of the three descriptors means there is no owner to
+    /// compare, which keeps piped and scheduled runs on the local opener; a
+    /// terminal on any of them yields its owner.
+    #[test]
+    fn terminal_owner_is_read_only_when_a_terminal_is_attached() {
+        // SAFETY: isatty only inspects the descriptor number it is given.
+        let any_tty = [0, 1, 2].iter().any(|&fd| unsafe { sys::isatty(fd) } == 1);
+        match terminal_owner_uid() {
+            None => assert!(!any_tty, "a terminal is attached but no owner was read"),
+            Some(_) => assert!(any_tty),
+        }
     }
 
     /// Differential check against the real C headers, so the hand-written

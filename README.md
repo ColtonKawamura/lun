@@ -66,7 +66,7 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
   agent writes, mouse click/drag, and the web palette
   ([docs/tui.md](docs/wiki/tui.md)); `/` or `:` still runs any CLI command,
   `/new-task`, `/new proj` and `/move` are the forms, and links open on the
-  computer you are sitting at even over SSH (OSC 8 + OSC 52)
+  computer you are sitting at even over SSH or under `su -l` (OSC 8 + OSC 52)
 - TUI command prompt parity with the CLI: press `/` or `:` and run the same
   `lun ...` commands without the `lun` prefix; the latest command output stays
   on screen until another command replaces it

@@ -1,9 +1,10 @@
-//! Link opening from the TUI, including the SSH case.
+//! Link opening from the TUI, including the SSH and `su` cases.
 //!
 //! Locally the TUI uses the OS opener (unchanged). Over SSH that opener would
-//! run on the remote machine, so a link is painted as an OSC 8 hyperlink on
-//! the toast line (the viewer's terminal opens it on the viewer's machine)
-//! and copied to the viewer's clipboard with OSC 52.
+//! run on the remote machine, and under `su -l` in the other account's login
+//! session, so a link is painted as an OSC 8 hyperlink on the toast line (the
+//! viewer's terminal opens it on the viewer's machine) and copied to the
+//! viewer's clipboard with OSC 52.
 
 use std::path::PathBuf;
 
@@ -115,4 +116,29 @@ fn the_backend_writes_and_closes_osc8() {
         text.contains("\u{1b}]8;;\u{1b}\\"),
         "missing OSC 8 close in {text:?}"
     );
+}
+
+/// `su -l hermes` from colton's terminal: the shell runs as hermes (502) on a
+/// terminal colton (501) owns, and `su -l` has wiped every `SSH_*` variable.
+/// `open` would launch in hermes's login session, which is not on screen, so
+/// the TUI must take the same path as over SSH.
+#[test]
+fn a_terminal_owned_by_another_account_takes_the_ssh_link_path() {
+    assert!(App::remote_from(false, Some(501), 502));
+    // The terminal's own account: local, the opener runs.
+    assert!(!App::remote_from(false, Some(501), 501));
+    // No terminal at all (piped, scheduled): nothing to compare, stay local.
+    assert!(!App::remote_from(false, None, 502));
+    // An SSH session decides on its own, with or without a terminal.
+    assert!(App::remote_from(true, Some(502), 502));
+    assert!(App::remote_from(true, None, 502));
+
+    // The flag that decision sets is the one `open_link` reads: copied and
+    // painted, not opened.
+    let (mut app, _key, uri) = app_with_link("su");
+    app.remote = App::remote_from(false, Some(501), 502);
+    app.update_layout(Rect::new(0, 0, 160, 45));
+    app.open_first_link();
+    assert_eq!(app.clipboard_request.as_deref(), Some(uri.as_str()));
+    assert_eq!(app.link_hint.as_deref(), Some(uri.as_str()));
 }

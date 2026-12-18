@@ -558,8 +558,9 @@ pub struct App {
     pub mouse_down_card: Option<String>,
     /// The frame area of the last `update_layout` call.
     pub last_area: crate::tui::layout::Rect,
-    /// This TUI is running over SSH: the opener would run on the remote
-    /// machine, so links are handed to the terminal (OSC 8 + OSC 52) instead.
+    /// This TUI is running over SSH, or on a terminal another account owns
+    /// (`su -l`, `sudo`): the opener would run where the person cannot see
+    /// it, so links are handed to the terminal (OSC 8 + OSC 52) instead.
     pub remote: bool,
     /// The URI the toast line is a clickable OSC 8 link to.
     pub link_hint: Option<String>,
@@ -654,12 +655,24 @@ impl App {
         app
     }
 
-    /// True when the process is the far side of an SSH connection: `open`
-    /// would launch on this machine, not on the computer the person sees.
+    /// True when `open` would launch on a desktop the person is not looking
+    /// at: the far side of an SSH connection, or a terminal that belongs to
+    /// another account (`su -l other`, `sudo`), where the opener runs in the
+    /// other account's login session.
     pub fn detect_remote() -> bool {
-        ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
+        let ssh = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
             .iter()
-            .any(|k| std::env::var_os(k).is_some())
+            .any(|k| std::env::var_os(k).is_some());
+        Self::remote_from(ssh, super::tty::terminal_owner_uid(), super::tty::current_uid())
+    }
+
+    /// The decision behind [`App::detect_remote`], with its inputs passed in:
+    /// whether an `SSH_*` variable is set, the uid that owns the terminal
+    /// (`None` when there is none), and the uid this process runs as.
+    /// `su -l` wipes the `SSH_*` variables, so the terminal's owner is what
+    /// still tells a switched account from the one whose window it is.
+    pub fn remote_from(ssh_env: bool, terminal_owner: Option<u32>, uid: u32) -> bool {
+        ssh_env || terminal_owner.is_some_and(|owner| owner != uid)
     }
 
     pub fn form(&self) -> Option<&FormState> {
@@ -2771,7 +2784,8 @@ impl App {
     /// Open a URI the way the web board would, from this terminal.
     ///
     /// Locally that is the OS opener (the same `open`/`xdg-open` the CLI
-    /// uses). Over SSH the opener belongs to the wrong machine: the link is
+    /// uses). Over SSH, or under `su`/`sudo` (see [`App::detect_remote`]),
+    /// the opener belongs to the wrong machine or account: the link is
     /// painted as an OSC 8 hyperlink (the viewer's terminal opens it on the
     /// viewer's computer) and copied to their clipboard with OSC 52 as the
     /// fallback, exactly the way the web board's link is handled by the

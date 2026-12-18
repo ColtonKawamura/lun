@@ -102,7 +102,7 @@ The TUI enables terminal mouse reporting:
 - the header buttons, filters, pickers, dialogs and the task window's footer
   buttons are clickable.
 
-## Links over SSH
+## Links over SSH and under `su`
 
 Locally `Ctrl+L` hands the link to the OS opener (`open` on macOS,
 `xdg-open` on Linux; `LUN_OPEN_BIN` overrides it).
@@ -114,6 +114,13 @@ your machine — and the URI is copied to your clipboard (OSC 52) as the
 fallback, ready to paste into your browser. This matches the web board: the
 `hermes://open/...` link is resolved by software on your computer, not by the
 board's host.
+
+The same happens when lun runs as another account than the one that opened
+the terminal (`su -l other`, `sudo`): the opener would launch in the other
+account's login session, which is not the desktop you are looking at. `su -l`
+also clears the `SSH_*` variables, so the TUI tells this case apart by the
+terminal's owner: a terminal owned by another account than the one lun runs
+as takes the OSC 8 + OSC 52 path.
 
 ### Delete
 

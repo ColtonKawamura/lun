@@ -41,10 +41,12 @@ TUI
   the hit map share.
 - `src/tui/modal.rs`: the task window's rows, sections and painting.
 - `src/tui/render.rs`: paints one frame into a buffer. No IO (its header says so).
-- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, OSC 8 hyperlinks per cell, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore.
-- Over SSH the TUI never runs the local opener: links are OSC 8 hyperlinks
-  plus an OSC 52 clipboard copy, so the viewer's terminal opens them on the
-  viewer's machine (`DECISIONS.md` #64).
+- `src/tui/terminal.rs`, `buffer.rs`, `parser.rs`, `reader.rs`, `tty.rs`, `ansi.rs`, `style.rs`, `layout.rs`, `widgets.rs`, `event.rs`, `width.rs`, `width_data.rs`, `theme.rs`: the in-tree terminal toolkit (diffed output, OSC 8 hyperlinks per cell, input parser, termios, display width, colors). `tty.rs` is the platform layer: raw mode, window size, `poll`, signal restore, and the terminal's owner (`fstat` through std) against the process's `getuid`.
+- Over SSH, and on a terminal another account owns (`su -l`, `sudo`), the
+  TUI never runs the local opener: links are OSC 8 hyperlinks plus an OSC 52
+  clipboard copy, so the viewer's terminal opens them on the viewer's machine
+  and in the viewer's account (`DECISIONS.md` #64, #70). `App::detect_remote`
+  decides once at startup; `App::remote_from` is the pure rule it applies.
 
 Other
 - `static/`: the web app (`index.html`, `sw.js`, `manifest.json`, icons), compiled into the binary.
