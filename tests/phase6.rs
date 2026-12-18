@@ -752,6 +752,10 @@ fn ctrl_l_opens_the_first_link_and_c_toggles_completion_with_store() {
     let mut app = app_with_store(&root);
     let task_key = app.data.tasks[0].task_key.clone();
     app.select_key(&task_key);
+    // This test is about the local opener. `detect_remote` reads who runs
+    // the suite (SSH, the terminal's owner, the account at the screen), so
+    // pin the local path instead of inheriting it.
+    app.remote = false;
     std::env::set_var("LUN_OPEN_BIN", "true");
     term::handle_key(
         &mut app,
