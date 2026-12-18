@@ -558,9 +558,10 @@ pub struct App {
     pub mouse_down_card: Option<String>,
     /// The frame area of the last `update_layout` call.
     pub last_area: crate::tui::layout::Rect,
-    /// This TUI is running over SSH, or on a terminal another account owns
-    /// (`su -l`, `sudo`): the opener would run where the person cannot see
-    /// it, so links are handed to the terminal (OSC 8 + OSC 52) instead.
+    /// This TUI runs where the opener would not reach the person: over SSH,
+    /// on a terminal another account owns (`su -l`, `sudo`), or (macOS) as
+    /// an account other than the one at the screen. Links are handed to the
+    /// terminal (OSC 8 + OSC 52) instead.
     pub remote: bool,
     /// The URI the toast line is a clickable OSC 8 link to.
     pub link_hint: Option<String>,
