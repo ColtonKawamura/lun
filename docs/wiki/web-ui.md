@@ -203,6 +203,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
   instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
+- The task window scrolls so the highlighted field or section stays in view as `j` / `k` moves through it; `zt` / `zz` / `zb` scroll the selection to the top, centre or bottom of the body
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
 - `Esc`: Exit insert mode first, then collapse the section the selection is in

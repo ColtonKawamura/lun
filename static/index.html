@@ -2849,7 +2849,10 @@ function updateLinkHighlight() {
   });
 }
 function scrollModalToField(mode) {
-  const box = document.querySelector('#modalOverlay .modal');
+  // The modal is a flex column with a pinned header and footer; the box that
+  // scrolls is .modal-body. .modal is overflow: hidden, so scrolling it was a
+  // silent no-op and j/k moved the highlight off screen on a long card.
+  const box = document.querySelector('#modalOverlay .modal-body');
   const el = modalFieldContainer(modalFieldIndex);
   if (!box || !el) return;
   const pad = 12;
