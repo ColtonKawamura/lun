@@ -2849,9 +2849,9 @@ function updateLinkHighlight() {
   });
 }
 function scrollModalToField(mode) {
-  // The modal is a flex column with a pinned header and footer; the box that
-  // scrolls is .modal-body. .modal is overflow: hidden, so scrolling it was a
-  // silent no-op and j/k moved the highlight off screen on a long card.
+  // The modal is a flex column with a pinned header and footer, and the body
+  // absorbs the overflow, so .modal never overflows: its scrollTop stays 0 and
+  // scrolling it did nothing. .modal-body is the element that scrolls.
   const box = document.querySelector('#modalOverlay .modal-body');
   const el = modalFieldContainer(modalFieldIndex);
   if (!box || !el) return;
