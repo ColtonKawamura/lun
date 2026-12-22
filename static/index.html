@@ -682,6 +682,7 @@ body {
 }
 .modal-footer {
   display: flex;
+  flex-wrap: wrap; /* 4 buttons clip off the right edge below ~352px wide */
   gap: 8px;
   align-items: center;
   padding: 12px 22px;
@@ -1580,6 +1581,7 @@ body {
     <div class="modal-footer">
       <button class="btn" id="saveBtn">Save</button>
       <button class="btn btn-secondary" id="doneBtn" title="Set the task to closed (the x key archives instead)">Close</button>
+      <button class="btn btn-secondary" id="copyTaskKeyBtn" title="Copy this task's ID to the clipboard (paste it into the Hermes iOS app to find the task)" style="margin-left:auto;">Copy Task ID</button>
       <button class="btn btn-danger" id="deleteTaskBtn" title="Delete task permanently (lun rm task). Press x on a card to archive instead." style="margin-left:auto;">Delete task</button>
     </div>
   </div>
@@ -2632,6 +2634,10 @@ function setupEventListeners() {
     if (e.target === e.currentTarget) closeModal();
   });
   document.getElementById('saveBtn').addEventListener('click', saveModal);
+  document.getElementById('copyTaskKeyBtn').addEventListener('click', e => {
+    copyModalTaskKey();
+    e.currentTarget.blur();
+  });
   // Collapsible sections: click a header to toggle it (Enter/Esc do the same).
   document.querySelectorAll('#modalOverlay .section-toggle').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -5421,12 +5427,13 @@ function textFieldHasFocus() {
   return !NOT_TEXT_INPUT_TYPES.includes(type);
 }
 
-// <leader>c c: copy the selected card's task key (e.g. T-ne64). navigator.clipboard
-// exists only in secure contexts, and the board is served over plain http on the
-// Tailscale IP, so there the execCommand('copy') fallback is the path that runs.
-function copySelectedTaskKey() {
-  const key = activeCard?.key;
-  if (!key) { showCopyToast('No card selected'); return; }
+// Copy a task key (e.g. T-ne64) to the clipboard with a short toast. Used by
+// <leader>c c on the board and by the task modal's Copy Task ID button.
+// navigator.clipboard exists only in secure contexts, and the board is served
+// over plain http on the Tailscale IP, so there the execCommand('copy')
+// fallback is the path that runs.
+function copyTaskKey(key) {
+  if (!key) { showCopyToast('No task ID to copy'); return; }
   const copied = () => showCopyToast('Copied ' + key);
   const fallback = () => {
     const prev = document.activeElement;
@@ -5450,6 +5457,19 @@ function copySelectedTaskKey() {
   } else {
     fallback();
   }
+}
+
+// <leader>c c: copy the selected card's task key.
+function copySelectedTaskKey() {
+  copyTaskKey(activeCard?.key);
+}
+
+// Task modal footer: copy the open task's ID (the key is shown in the modal
+// title). On a phone the chat-session link cannot open the app, so the key is
+// what gets pasted into the Hermes iOS app's search.
+function copyModalTaskKey() {
+  if (!editingTask) return;
+  copyTaskKey(editingTask);
 }
 
 let copyToastTimer = null;

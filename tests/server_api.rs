@@ -260,3 +260,17 @@ fn attachment_upload_and_download_keep_awkward_names() {
     let bad_id = send(addr, "GET", "/api/attach/abc", &[], b"");
     assert_eq!(bad_id.text(), "Invalid URL: Cannot parse `abc` to a `i64`");
 }
+
+#[test]
+fn modal_footer_copies_the_task_id() {
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    // The Copy Task ID button sits in the task modal footer, between Close and Delete task.
+    let close = html.find("id=\"doneBtn\"").expect("Close button");
+    let copy = html.find("id=\"copyTaskKeyBtn\"").expect("Copy Task ID button");
+    let del = html.find("id=\"deleteTaskBtn\"").expect("Delete task button");
+    assert!(close < copy && copy < del, "Copy Task ID must sit between Close and Delete task");
+    assert!(html.contains(">Copy Task ID</button>"));
+    assert!(html.contains("function copyTaskKey("));
+    assert!(html.contains("function copyModalTaskKey("));
+    assert!(html.contains("copyModalTaskKey();"));
+}

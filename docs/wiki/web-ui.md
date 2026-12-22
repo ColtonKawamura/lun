@@ -76,14 +76,19 @@ Five columns, left to right — the task statuses:
   Changing the status in the task window and pressing **Save** (or **Close**)
   asks the same question, and cancelling there saves nothing at all.
 - The filter bar (`f`) filters by project, status, priority, scope and text
-- **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save and Close). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
+- **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save, Close and Copy Task ID). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
 - **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `Space d` on the board.)
 - **Deleting a project:** pick a project, then press `g d` or click **Delete project** in the header. A dialog shows how many tasks it has and asks what to do: move them to another project (the default), or delete them too. Choosing "delete the tasks too" shows a checkbox ("I understand N tasks will be permanently deleted...") and keeps the red button disabled, labelled "Delete project and N tasks", until you tick it; switching back to "Move" clears the tick. A project with no tasks needs no choice. `Esc`, **Cancel** or a click outside closes it without changing anything. The button is hidden on "All Projects" and on `P-000 Unassigned`.
 
 ### Task Details Modal
 The modal has a fixed header, a scrolling body and a pinned footer: **Save**,
-**Close** (sets Closed) and **Delete task** stay visible at the bottom while
-the fields scroll.
+**Close** (sets Closed), **Copy Task ID** and **Delete task** stay visible at
+the bottom while the fields scroll. **Copy Task ID** puts the task's key (e.g.
+`T-ne64`) on the clipboard with a `Copied T-ne64` toast, so on a phone you can
+paste it into the Hermes iOS app's search (the chat-session link only opens on
+desktop). It also works over plain `http` (the Tailscale address), where the
+browser has no clipboard API. On a phone narrower than about 350px the footer
+wraps to a second row.
 
 The body is a stack of sections. **Details**, **Links**, **Attachments** and
 **PRs** collapse and start closed; **Notes** and the log/ **History** stay
