@@ -229,10 +229,38 @@ enum LinkState {
 
 /// Renders events to HTML. Mirrors the old `render_events` mapping.
 pub(super) fn render(events: &[Ev]) -> String {
+    render_with(events, false)
+}
+
+/// Renders events to HTML with bare-URL autolinking in plain text: the web
+/// board's log history uses this.
+pub(super) fn render_autolinked(events: &[Ev]) -> String {
+    render_with(events, true)
+}
+
+fn render_with(events: &[Ev], autolink: bool) -> String {
     let mut out = String::new();
     let mut links: Vec<LinkState> = Vec::new();
     let mut a_open = false;
+    let mut in_code_block = false;
+    let mut in_image = 0usize;
+    // Autolinking needs whole text runs: inline parsing splits one sentence
+    // across Text events at a lone `_`, `-` or `.`, so adjacent text events
+    // are joined before the bare-URL scan sees them.
+    let mut pending = String::new();
     for ev in events {
+        if autolink {
+            if let Ev::Text(s) = ev {
+                if !in_code_block && links.is_empty() && in_image == 0 {
+                    pending.push_str(s);
+                    continue;
+                }
+            }
+            if !pending.is_empty() {
+                linkify_text(&pending, &mut out);
+                pending.clear();
+            }
+        }
         match ev {
             Ev::Start(tag) => match tag {
                 Tag::Paragraph => out.push_str("<p>"),
@@ -240,7 +268,10 @@ pub(super) fn render(events: &[Ev]) -> String {
                 Tag::BlockQuote => out.push_str("<blockquote>"),
                 // The sanitizer strips `class` from <code> (no allowance for
                 // that tag), so the info string never reaches the output.
-                Tag::CodeBlock(_) => out.push_str("<pre><code>"),
+                Tag::CodeBlock(_) => {
+                    in_code_block = true;
+                    out.push_str("<pre><code>");
+                }
                 Tag::Link(dest, _title) => {
                     if url_scheme_ok(dest) {
                         // An `<a>` inside an open `<a>` closes the outer one
@@ -265,6 +296,7 @@ pub(super) fn render(events: &[Ev]) -> String {
                     }
                 }
                 Tag::Image(dest, title) => {
+                    in_image += 1;
                     if url_scheme_ok(dest) {
                         out.push_str("<img");
                         if super::url::href_allowed(dest) {
@@ -293,14 +325,19 @@ pub(super) fn render(events: &[Ev]) -> String {
                 Tag::Paragraph => out.push_str("</p>"),
                 Tag::Heading(n) => out.push_str(&format!("</h{}>", n)),
                 Tag::BlockQuote => out.push_str("</blockquote>"),
-                Tag::CodeBlock(_) => out.push_str("</code></pre>"),
+                Tag::CodeBlock(_) => {
+                    in_code_block = false;
+                    out.push_str("</code></pre>");
+                }
                 Tag::Link(..) => {
                     if links.pop() == Some(LinkState::Open) {
                         out.push_str("</a>");
                         a_open = false;
                     }
                 }
-                Tag::Image(..) => {}
+                Tag::Image(..) => {
+                    in_image = in_image.saturating_sub(1);
+                }
                 Tag::Emphasis => out.push_str("</em>"),
                 Tag::Strong => out.push_str("</strong>"),
                 Tag::Strike => out.push_str("</del>"),
@@ -335,7 +372,119 @@ pub(super) fn render(events: &[Ev]) -> String {
             Ev::Rule => out.push_str("<hr>"),
         }
     }
+    if autolink && !pending.is_empty() {
+        linkify_text(&pending, &mut out);
+    }
     out
+}
+
+// ------------------------------------------------------------ bare URLs
+
+/// A character that ends a bare URL: whitespace, or one browsers never take
+/// inside an unescaped URL in running text.
+fn url_stop_char(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '<' | '>' | '"' | '`')
+}
+
+/// Whether a bare scheme may start after `prefix`: not glued to a word or
+/// another scheme (`xhttp://`, `a.https://`).
+fn url_boundary(prefix: &str) -> bool {
+    match prefix.chars().next_back() {
+        None => true,
+        Some(c) => !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')),
+    }
+}
+
+/// The end of the bare URL starting at `start` (the scheme's first letter),
+/// or None. The set of schemes is the sanitizer's link policy (http, https,
+/// mailto, obsidian, file); the trailing punctuation GFM leaves out of an
+/// autolink — `? ! . , : * _ ~`, and a `)` beyond the URL's own opening ones —
+/// is cut off, so a URL written inside `(...)` stops before the `)`.
+fn bare_url_end(s: &str, start: usize) -> Option<usize> {
+    let b = s.as_bytes();
+    let mut j = start;
+    while j < b.len() && (b[j].is_ascii_alphanumeric() || matches!(b[j], b'+' | b'-' | b'.')) {
+        j += 1;
+    }
+    if j == start || b.get(j) != Some(&b':') {
+        return None;
+    }
+    let scheme = s[start..j].to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https" | "mailto" | "obsidian" | "file") {
+        return None;
+    }
+    let mut k = j + 1;
+    if scheme == "mailto" {
+        if k >= b.len() || url_stop_char(s[k..].chars().next()?) {
+            return None;
+        }
+    } else {
+        if b.get(k) != Some(&b'/') || b.get(k + 1) != Some(&b'/') {
+            return None;
+        }
+        k += 2;
+        if k >= b.len() || url_stop_char(s[k..].chars().next()?) {
+            return None;
+        }
+    }
+    let mut e = k;
+    while e < b.len() {
+        let c = s[e..].chars().next()?;
+        if url_stop_char(c) {
+            break;
+        }
+        e += c.len_utf8();
+    }
+    loop {
+        let last = s[start..e].chars().next_back()?;
+        if matches!(last, '?' | '!' | '.' | ',' | ':' | '*' | '_' | '~') {
+            e -= last.len_utf8();
+            continue;
+        }
+        if last == ')' {
+            let url = &s[start..e];
+            if url.matches(')').count() > url.matches('(').count() {
+                e -= 1;
+                continue;
+            }
+        }
+        break;
+    }
+    if e <= k {
+        None
+    } else {
+        Some(e)
+    }
+}
+
+/// Writes `s` escaped like `text_out`, with each bare URL in an anchor
+/// carrying the same scheme policy, escaping and `rel` as a markdown link.
+fn linkify_text(s: &str, out: &mut String) {
+    let mut plain = 0usize;
+    let mut i = 0usize;
+    while i < s.len() {
+        let c = s[i..].chars().next().unwrap();
+        if c.is_ascii_alphabetic() && url_boundary(&s[..i]) {
+            if let Some(end) = bare_url_end(s, i) {
+                let url = &s[i..end];
+                if url_scheme_ok(url) && super::url::href_allowed(url) {
+                    text_out(&s[plain..i], out);
+                    out.push_str("<a href=\"");
+                    attr_out(url, out);
+                    out.push_str("\" rel=\"noopener noreferrer\">");
+                    text_out(url, out);
+                    out.push_str("</a>");
+                    plain = end;
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        i += c.len_utf8();
+    }
+    if plain < s.len() {
+        text_out(&s[plain..], out);
+    }
 }
 
 /// The old pipeline's pre-sanitizer scheme check on link and image URLs.

@@ -910,6 +910,7 @@ body {
 .log-message ul, .log-message ol { margin: 4px 0; padding-left: 20px; }
 .log-message li { margin: 1px 0; }
 .log-message code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+.log-message a { color: var(--accent-light); }
 .log-message pre { background: var(--bg); padding: 8px 10px; border-radius: 6px; overflow-x: auto; }
 .log-message pre code { padding: 0; background: none; }
 .log-action { font-weight: 600; }
@@ -2552,6 +2553,17 @@ function setupEventListeners() {
       setActiveCard();
       openModal(row.dataset.key);
     }
+  });
+
+  // Log history links (markdown links and bare URLs the server autolinked):
+  // route every click through openLink, so http(s) opens a new tab and app
+  // schemes (obsidian://, mailto:, file://) hand off without replacing the
+  // board with an empty tab.
+  document.getElementById('logsList').addEventListener('click', e => {
+    const a = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    e.preventDefault();
+    openLink(a.getAttribute('href'));
   });
 
 

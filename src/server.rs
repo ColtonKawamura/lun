@@ -15,7 +15,7 @@ use crate::http::mime;
 use crate::http::multipart::{self, Multipart};
 use crate::http::{self, BodyError, Exchange, Found, Reply, Response, Router, StreamWriter};
 use crate::json::{Map, Number, ToJson, Value};
-use crate::markdown::{render_markdown, render_markdown_unit};
+use crate::markdown::{render_log_markdown, render_markdown, render_markdown_unit};
 
 /// The web app, embedded at build time. The list is explicit: a missing file
 /// fails the build, and `tests/server_static.rs` checks every file in
@@ -995,8 +995,9 @@ fn unarchive_task(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply
 }
 
 /// Log entries as JSON, each with `message_html` rendered from the message's
-/// markdown (SPEC R19: notes and logs render markdown). The raw `message`
-/// stays in the object, so agents and scripts keep reading plain text.
+/// markdown (SPEC R19: notes and logs render markdown), with bare URLs turned
+/// into links (SPEC R32). The raw `message` stays in the object, so agents and
+/// scripts keep reading plain text.
 fn logs_reply(entries: Vec<LogEntry>) -> Reply {
     let out: Vec<Value> = entries
         .into_iter()
@@ -1007,7 +1008,7 @@ fn logs_reply(entries: Vec<LogEntry>) -> Reply {
             };
             m.insert(
                 "message_html".to_string(),
-                Value::String(render_markdown(&e.message)),
+                Value::String(render_log_markdown(&e.message)),
             );
             Value::Object(m)
         })

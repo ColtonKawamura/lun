@@ -93,6 +93,18 @@ fn text_escape(s: &str) -> String {
 }
 
 pub fn render_markdown(text: &str) -> String {
+    render_pipeline(text, false)
+}
+
+/// Markdown for a log entry: the same pipeline as `render_markdown`, and bare
+/// URLs (http, https, mailto, obsidian, file) become links, as GFM's autolink
+/// literals do. Notes keep `render_markdown`; only the web board's history
+/// asks for autolinking.
+pub fn render_log_markdown(text: &str) -> String {
+    render_pipeline(text, true)
+}
+
+fn render_pipeline(text: &str, autolink: bool) -> String {
     let text = resolve_wikilinks(text);
     // Extract math before markdown parsing: the TeX must reach the frontend
     // verbatim (single backslashes, no inline-markup interpretation). The raw
@@ -101,7 +113,11 @@ pub fn render_markdown(text: &str) -> String {
     let (no_math, math) = extract_math(&text);
     let doc = block::parse(&no_math);
     let events = render::events(&doc);
-    let html = render::render(&events);
+    let html = if autolink {
+        render::render_autolinked(&events)
+    } else {
+        render::render(&events)
+    };
     // Replace math tokens with KaTeX spans carrying the raw TeX (single
     // backslashes, HTML-escaped for the attribute).
     let spans: Vec<String> = math
@@ -600,5 +616,46 @@ mod tests {
     #[test]
     fn unit_unknown_kind_renders_as_a_line() {
         assert_eq!(render_markdown_unit("plain", "nonsense"), render_markdown_unit("plain", "line"));
+    }
+
+    #[test]
+    fn log_markdown_autolinks_bare_urls() {
+        // The shape agents write: an app URI in parentheses. The closing `)`
+        // must stay outside the anchor.
+        let html = render_log_markdown(
+            "working on (obsidian://open?vault=personal&file=for%20ball%20bounce%2C%20increasing%20chain%20length)",
+        );
+        assert!(
+            html.contains("<a href=\"obsidian://open?vault=personal&amp;file=for%20ball%20bounce%2C%20increasing%20chain%20length\" rel=\"noopener noreferrer\">obsidian://open?vault=personal&amp;file=for%20ball%20bounce%2C%20increasing%20chain%20length</a>)"),
+            "obsidian URL linked, closing paren kept outside: {}",
+            html
+        );
+        // An underscore is two Text events in the inline parser; the URL still
+        // links as one, and a sentence's full stop stays outside.
+        let https = render_log_markdown("see https://example.com/a_b-c?q=1.");
+        assert!(https.contains("<a href=\"https://example.com/a_b-c?q=1\""), "{}", https);
+        assert!(https.contains("</a>."), "trailing period stays outside: {}", https);
+        let mail = render_log_markdown("mail mailto:coder@example.com now");
+        assert!(mail.contains("<a href=\"mailto:coder@example.com\""), "{}", mail);
+    }
+
+    #[test]
+    fn log_markdown_leaves_code_and_existing_links_alone() {
+        let code = render_log_markdown("`https://example.com` and\n\n```\nhttps://example.com\n```");
+        assert!(!code.contains("<a "), "code spans and blocks untouched: {}", code);
+        let link = render_log_markdown("[docs](https://docs.example.com) is https://other.example.com");
+        assert!(link.contains("<a href=\"https://docs.example.com\" rel=\"noopener noreferrer\">docs</a>"), "{}", link);
+        assert!(link.contains("<a href=\"https://other.example.com\""), "{}", link);
+        assert_eq!(link.matches("<a ").count(), 2, "no nested anchor: {}", link);
+        let bad = render_log_markdown("javascript:alert(1) and ftp://example.com");
+        assert!(!bad.contains("<a "), "schemes outside the policy stay text: {}", bad);
+        let glued = render_log_markdown("xhttps://example.com");
+        assert!(!glued.contains("<a "), "no link glued to a word: {}", glued);
+    }
+
+    #[test]
+    fn notes_markdown_does_not_autolink() {
+        let html = render_markdown("https://example.com");
+        assert!(!html.contains("<a "), "notes keep plain render_markdown: {}", html);
     }
 }

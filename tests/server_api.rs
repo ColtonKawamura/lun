@@ -220,6 +220,35 @@ fn log_messages_keep_line_breaks_and_render_markdown() {
 }
 
 #[test]
+fn log_bare_urls_render_as_links() {
+    let (root, addr) = start_board("log-links");
+    let created = json_post(addr, "/api/tasks", "{\"title\":\"Log links\"}");
+    assert_eq!(created.status, 201);
+    let text = created.text();
+    let start = text.find("\"task_key\":\"").expect("task_key") + "\"task_key\":\"".len();
+    let key: String = text[start..].chars().take_while(|c| *c != '"').collect();
+
+    let body = "{\"message\":\"working on (obsidian://open?vault=personal&file=a%20b) and https://example.com/x\"}";
+    let posted = json_post(addr, &format!("/api/tasks/{key}/logs"), body);
+    assert_eq!(posted.status, 201, "{}", posted.text());
+
+    let logs = send(addr, "GET", &format!("/api/tasks/{key}/logs"), &[], b"");
+    assert_eq!(logs.status, 200);
+    let json = logs.text();
+    assert!(
+        json.contains("<a href=\\\"obsidian://open?vault=personal&amp;file=a%20b\\\" rel=\\\"noopener noreferrer\\\">obsidian://open?vault=personal&amp;file=a%20b</a>"),
+        "obsidian link in message_html: {}",
+        json
+    );
+    assert!(
+        json.contains("<a href=\\\"https://example.com/x\\\""),
+        "https link in message_html: {}",
+        json
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn attachment_upload_and_download_keep_awkward_names() {
     let (root, addr) = start_board("upload");
     let created = json_post(addr, "/api/tasks", "{\"title\":\"Upload target\"}");
