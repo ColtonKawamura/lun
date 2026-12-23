@@ -386,12 +386,13 @@ fn url_stop_char(c: char) -> bool {
     c.is_whitespace() || matches!(c, '<' | '>' | '"' | '`')
 }
 
-/// Whether a bare scheme may start after `prefix`: not glued to a word or
-/// another scheme (`xhttp://`, `a.https://`).
+/// Whether a bare scheme may start after `prefix`: not glued to a letter or
+/// digit (any script) or to another scheme's characters (`xhttp://`,
+/// `éhttps://`, `a.https://`).
 fn url_boundary(prefix: &str) -> bool {
     match prefix.chars().next_back() {
         None => true,
-        Some(c) => !(c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')),
+        Some(c) => !(c.is_alphanumeric() || matches!(c, '+' | '-' | '.')),
     }
 }
 
@@ -435,18 +436,25 @@ fn bare_url_end(s: &str, start: usize) -> Option<usize> {
         }
         e += c.len_utf8();
     }
+    let mut opens = 0usize;
+    let mut closes = 0usize;
+    for c in s[start..e].chars() {
+        match c {
+            '(' => opens += 1,
+            ')' => closes += 1,
+            _ => {}
+        }
+    }
     loop {
         let last = s[start..e].chars().next_back()?;
         if matches!(last, '?' | '!' | '.' | ',' | ':' | '*' | '_' | '~') {
             e -= last.len_utf8();
             continue;
         }
-        if last == ')' {
-            let url = &s[start..e];
-            if url.matches(')').count() > url.matches('(').count() {
-                e -= 1;
-                continue;
-            }
+        if last == ')' && closes > opens {
+            closes -= 1;
+            e -= 1;
+            continue;
         }
         break;
     }

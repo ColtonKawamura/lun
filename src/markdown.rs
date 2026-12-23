@@ -658,4 +658,57 @@ mod tests {
         let html = render_markdown("https://example.com");
         assert!(!html.contains("<a "), "notes keep plain render_markdown: {}", html);
     }
+
+    #[test]
+    fn log_markdown_paired_emphasis_splits_a_url() {
+        // CommonMark reads `_notes_` as emphasis before autolinking sees the
+        // text, so the link covers only the part before it (DECISIONS #73).
+        let html = render_log_markdown("see https://example.com/_notes_ today");
+        assert!(
+            html.contains("<a href=\"https://example.com/\" rel=\"noopener noreferrer\">https://example.com/</a><em>notes</em>"),
+            "{}",
+            html
+        );
+    }
+
+    #[test]
+    fn log_markdown_url_boundary_and_paren_trim() {
+        // A letter or digit in any script before the scheme blocks the link.
+        let accented = render_log_markdown("éhttps://example.com");
+        assert!(!accented.contains("<a "), "non-ASCII letter before scheme: {}", accented);
+        let glued = render_log_markdown("xhttps://example.com");
+        assert!(!glued.contains("<a "), "{}", glued);
+        let parens = render_log_markdown("see (https://example.com/x))");
+        assert!(
+            parens.contains("<a href=\"https://example.com/x\" rel=\"noopener noreferrer\">https://example.com/x</a>))"),
+            "both unmatched closing parens stay outside: {}",
+            parens
+        );
+    }
+
+    #[test]
+    fn log_markdown_matches_notes_markdown_without_urls() {
+        // The log pipeline buffers plain-text runs; URL-free markdown must
+        // still render byte-for-byte as it does in notes.
+        let cases = [
+            "# Head\n\n- a\n- **b**",
+            "*em* and _em_ and ~~strike~~",
+            "a &amp; b &copy; \\*escaped\\*",
+            "> quote\n\n---",
+            "| a | b |\n|---|---|\n| 1 | 2 |",
+            "inline `code` here\n\n```\ncode\n```",
+            "[[my note]]",
+            "energy $E=mc^2$ and $$x$$",
+            "don't -- wait ... ok",
+            "[docs](https://docs.example.com)",
+        ];
+        for s in cases {
+            assert_eq!(
+                render_log_markdown(s),
+                render_markdown(s),
+                "URL-free input differs for {:?}",
+                s
+            );
+        }
+    }
 }

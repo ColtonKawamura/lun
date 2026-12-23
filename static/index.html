@@ -2560,7 +2560,7 @@ function setupEventListeners() {
   // schemes (obsidian://, mailto:, file://) hand off without replacing the
   // board with an empty tab.
   document.getElementById('logsList').addEventListener('click', e => {
-    const a = e.target.closest ? e.target.closest('a[href]') : null;
+    const a = e.target.closest ? e.target.closest('.log-message a[href]') : null;
     if (!a) return;
     e.preventDefault();
     openLink(a.getAttribute('href'));
