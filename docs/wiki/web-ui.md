@@ -59,11 +59,11 @@ Five columns, left to right — the task statuses:
   colored dot plus the project name)
 - On phones each column is ~85% of the viewport wide and the board snaps
   from column to column as you scroll sideways
-- A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Ctrl+L` opens the same link from the keyboard
+- A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Cmd+Shift+L` opens the same link from the keyboard
 - **Drag a link onto a card** (a URL from a browser tab, or a link from any app) to save it on that task. A Mail message goes through its `.eml` file: save it to the Desktop from Mail, then drop that file on the card. The card highlights while you drag over it, and the drag's plain text becomes the label. See [Attachments & Links](attachments-links.md#dragging-a-link-onto-a-card)
 - Click a card (or focus it and press `Enter`) to open the details modal
-- Drag a card to another column to change its status; `Space h` / `Space l`
-  shift the focused card one column left/right; `Space 1` … `Space 6` send it
+- Drag a card to another column to change its status; `Ctrl+L` / `Ctrl+H`
+  shift the focused card one column right/left; `Space 1` … `Space 6` send it
   straight to that column (each header shows its number); `x` archives it (Undo
   toast); to set a card to Closed use the **Close** button in its window, or
   `Space d`. **Every one of these moves opens a `Commit message` dialog first**:
@@ -103,7 +103,7 @@ In the order they appear:
 - **Details**: Status (dropdown: Planning, Review, Waiting-On, Backlog,
   Closed; the **Close** button sets Closed), Priority (dropdown), Project
   (dropdown), Scope (text), Assignee (text), Title (text)
-- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Ctrl+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section, and a link added while the task window is open becomes the selected link
+- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Cmd+Shift+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section, and a link added while the task window is open becomes the selected link
 - **Notes** (Markdown, live editor; see [Notes editor](#notes-editor))
 - The log-message row, which adds a line to the history
 - **Attachments**: the task's files plus the upload drop zone
@@ -222,7 +222,8 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `j` / `ArrowDown`: Next card
 - `k` / `ArrowUp`: Previous card
 - `h` / `l`: Focus the previous/next column (focus only; the card does not move)
-- `Space h` / `Space l`: Move the card one column left/right (toward planning/closed). Space is the leader key; press Space, then `h` or `l` within 0.8 s
+- `Ctrl+L` / `Ctrl+H`: Move the card one column right/left (toward closed/planning). The move opens the commit-message dialog like every other status move, and does nothing while the task window is open
+- `Cmd+Shift+L`: Open the first link on the selected card (in the task window, the selected link while Links is selected)
 - `Space 1` … `Space 6`: Move the card straight to that column — 1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed. The number sits in each column header, so the mapping is on screen
 - `Space d`: Move the card straight to Closed, recorded as one move so a single `u` returns it to the status it came from
 - `Space f f`: **Find a card by title**, telescope-style. Space, `f`, then `f` within 0.8 s opens an overlay with a search box; every non-archived card is listed, and typing fuzzy-matches the title (and task key) as you type, ranked with consecutive and word-start matches first. `↑`/`↓` (or `Ctrl+j`/`Ctrl+k`) move, `Enter` opens the card's task window, `Esc` closes. The finder searches the whole board, so it opens a card even when the current project/status filter hides it
@@ -241,6 +242,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `x`: Archive the selected card (Undo toast for 10 seconds). It no longer closes the task
 - `/`: Command palette. The `/` is not typed into the palette input
 - `Space c c`: Copy the selected card's task key (e.g. `T-ne64`) to the clipboard, with a short toast. Space is the leader key, so press Space, `c`, then `c` within 0.8 s. Works on the board, in the list and in the task modal (normal mode, not while a field is being edited)
+- `Space l l`: Quick log entry. Space, `l`, then `l` within 0.8 s opens a pop-up naming the selected card with one text box: `Enter` or **Log** adds the line to the task's history (markdown supported), `Esc`, **Cancel** or a click outside closes without writing, and a blank box writes nothing. Works from the board and from the task window in normal mode
 
 ## Live updates
 
@@ -322,7 +324,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v3`; a UI change bumps that name so the previous
+- Names its cache `lun-v15`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

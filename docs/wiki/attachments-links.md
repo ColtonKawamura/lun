@@ -194,11 +194,11 @@ Drag a URL from a browser tab, or a link from any app that puts a URL on the dra
 
 Any other file dropped on a card is refused with a message and not attached; use the Attachments section for files. `file://` drags are ignored, and a `file:` path is never stored: it means nothing on a phone.
 
-The first link on a task shows as a chip under its title. Click or tap the chip to open it: `http(s)` in a new tab, every other scheme (`message:`, `hermes:`, `obsidian:`) handed to the OS. `Ctrl+L` on the board opens the same link. Extra links show `+N` on the chip and are listed in the modal.
+The first link on a task shows as a chip under its title. Click or tap the chip to open it: `http(s)` in a new tab, every other scheme (`message:`, `hermes:`, `obsidian:`) handed to the OS. `Cmd+Shift+L` on the board opens the same link. Extra links show `+N` on the chip and are listed in the modal.
 
 #### Links Section
 - Starts collapsed: `Enter` opens it and `Esc` closes it (`j`/`k` to reach the header); on a phone tap the header row. The header shows the link count while closed, and dropping a link into it opens the section
-- Shows all links in the task modal; click one to open it (`Ctrl+L` opens the selected one)
+- Shows all links in the task modal; click one to open it (`Cmd+Shift+L` opens the selected one)
 - Label and URL displayed; the label is the mail subject when the link came from Mail
 - The row under the list adds a link by hand (label + link). This is how a link gets onto a task from an iPhone, where no app can be dragged into Safari.
 - `dd` on the section deletes the selected link (Undo: `u`)
