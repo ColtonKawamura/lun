@@ -303,3 +303,22 @@ fn modal_footer_copies_the_task_id() {
     assert!(html.contains("function copyModalTaskKey("));
     assert!(html.contains("copyModalTaskKey();"));
 }
+
+#[test]
+fn card_log_preview_is_not_clamped() {
+    // A card shows the task's newest log message in full: the preview rule
+    // wraps to the card, never clamps or clips, and keeps a multi-line
+    // message's line breaks.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    let start = html.find(".commit-preview {").expect(".commit-preview rule");
+    let block = &html[start..start + html[start..].find('}').expect("rule end")];
+    assert!(!block.contains("line-clamp"), "preview must not clamp lines: {block}");
+    assert!(
+        !block.replace(' ', "").contains("overflow:hidden"),
+        "preview must not clip its text: {block}"
+    );
+    assert!(
+        block.contains("white-space: pre-wrap"),
+        "multi-line preview keeps its line breaks: {block}"
+    );
+}

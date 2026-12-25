@@ -57,6 +57,9 @@ Five columns, left to right — the task statuses:
 
 - Cards show task key, title, priority, scope, assignee and project (a
   colored dot plus the project name)
+- Under the title a card shows the task's newest log message in full: it wraps
+  to the card width and is never clipped (no line limit), and a multi-line log
+  message keeps its line and paragraph breaks
 - On phones each column is ~85% of the viewport wide and the board snaps
   from column to column as you scroll sideways
 - A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Cmd+Shift+L` opens the same link from the keyboard
@@ -324,7 +327,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v15`; a UI change bumps that name so the previous
+- Names its cache `lun-v16`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
