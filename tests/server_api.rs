@@ -304,21 +304,76 @@ fn modal_footer_copies_the_task_id() {
     assert!(html.contains("copyModalTaskKey();"));
 }
 
+/// The declaration bodies of every CSS rule whose selector names `class`.
+fn css_rules_for<'a>(css: &'a str, class: &str) -> Vec<&'a str> {
+    let mut bodies = Vec::new();
+    let mut from = 0;
+    while let Some(pos) = css[from..].find(class) {
+        let at = from + pos;
+        from = at + class.len();
+        let tail = &css[at + class.len()..];
+        // A class name may continue (`-foo`); only a standalone class can be
+        // the selector we want.
+        if tail.starts_with(|c: char| c.is_alphanumeric() || c == '-' || c == '_') {
+            continue;
+        }
+        let Some(brace) = tail.find('{') else { continue };
+        let before = &tail[..brace];
+        // Text between a selector mention and its `{` holds no `}` or `;`;
+        // anything else is a mention inside a declaration or a string.
+        if before.contains('}') || before.contains(';') {
+            continue;
+        }
+        let Some(end) = tail[brace..].find('}') else { continue };
+        bodies.push(&tail[brace + 1..brace + end]);
+    }
+    bodies
+}
+
 #[test]
-fn card_log_preview_is_not_clamped() {
-    // A card shows the task's newest log message in full: the preview rule
-    // wraps to the card, never clamps or clips, and keeps a multi-line
-    // message's line breaks.
+fn card_log_preview_shows_the_full_message() {
+    // Colton's ask (T-bm33): a card shows ALL of its task's newest log text.
+    // The preview rule must let the text take any height — no height cap, no
+    // overflow clipping, no line clamp — and keep a multi-line message's
+    // line breaks, so what is rendered is the whole stored message.
     let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
-    let start = html.find(".commit-preview {").expect(".commit-preview rule");
-    let block = &html[start..start + html[start..].find('}').expect("rule end")];
-    assert!(!block.contains("line-clamp"), "preview must not clamp lines: {block}");
-    assert!(
-        !block.replace(' ', "").contains("overflow:hidden"),
-        "preview must not clip its text: {block}"
-    );
-    assert!(
-        block.contains("white-space: pre-wrap"),
-        "multi-line preview keeps its line breaks: {block}"
-    );
+    let style = html
+        .split_once("<style>")
+        .and_then(|(_, r)| r.split_once("</style>"))
+        .expect("the page's style block")
+        .0;
+    let bodies = css_rules_for(style, ".commit-preview");
+    assert!(!bodies.is_empty(), "no .commit-preview rule in the page");
+    for body in bodies {
+        let decls: Vec<(String, String)> = body
+            .split(';')
+            .filter_map(|d| d.split_once(':'))
+            .map(|(p, v)| (p.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase()))
+            .collect();
+        let values = |name: &str| -> Vec<&str> {
+            decls
+                .iter()
+                .filter(|(p, _)| p == name)
+                .map(|(_, v)| v.as_str())
+                .collect()
+        };
+        assert_eq!(
+            values("white-space"),
+            vec!["pre-wrap"],
+            "a multi-line message keeps its line breaks: {body}"
+        );
+        assert!(
+            values("height").is_empty() && values("max-height").is_empty(),
+            "the preview must not cap its height: {body}"
+        );
+        for prop in ["overflow", "overflow-x", "overflow-y"] {
+            for v in values(prop) {
+                assert_eq!(v, "visible", "the preview must not clip its text: {body}");
+            }
+        }
+        assert!(
+            decls.iter().all(|(p, _)| !p.contains("line-clamp")),
+            "the preview must not clamp lines: {body}"
+        );
+    }
 }
