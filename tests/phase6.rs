@@ -434,6 +434,28 @@ fn leader_space_f_f_opens_the_title_finder() {
 }
 
 #[test]
+fn leader_space_c_p_copies_the_selected_task_key() {
+    let (root, lun) = fixture();
+    let mut app = app_for(&root);
+    let t1_key = lun.task_by_id(1).unwrap().task_key;
+
+    // j selects the first card; Space c p hands its key to the clipboard request.
+    term::handle_key(&mut app, &key(KeyCode::Char('j')));
+    assert_eq!(app.active_card.as_deref(), Some(t1_key.as_str()));
+    term::handle_key(&mut app, &key(KeyCode::Char(' ')));
+    term::handle_key(&mut app, &key(KeyCode::Char('c')));
+    term::handle_key(&mut app, &key(KeyCode::Char('p')));
+    assert_eq!(app.clipboard_request.as_deref(), Some(t1_key.as_str()));
+
+    // Space c c is no longer the copy chord.
+    app.clipboard_request = None;
+    term::handle_key(&mut app, &key(KeyCode::Char(' ')));
+    term::handle_key(&mut app, &key(KeyCode::Char('c')));
+    term::handle_key(&mut app, &key(KeyCode::Char('c')));
+    assert!(app.clipboard_request.is_none(), "Space c c must not copy any more");
+}
+
+#[test]
 fn leader_space_f_g_opens_the_text_finder() {
     let (root, _lun) = fixture();
     let mut app = app_for(&root);

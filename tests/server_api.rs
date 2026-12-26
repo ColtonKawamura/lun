@@ -421,3 +421,24 @@ fn quick_log_box_takes_newlines_and_grows() {
         );
     }
 }
+
+#[test]
+fn copy_chord_is_space_c_p() {
+    // Colton's ask (T-kekv): the copy-task-key chord moves from Space c c to
+    // Space c p on the web board (the TUI side is in tests/phase6.rs).
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("<tr><td>Space c p</td><td>Copy selected card's task key"),
+        "the help overlay names Space c p"
+    );
+    assert!(!html.contains("<tr><td>Space c c</td>"), "the old Space c c help row is gone");
+    assert!(
+        html.contains("if (leaderC && e.key === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused())"),
+        "Space c p copies the selected card's task key"
+    );
+    assert!(
+        html.contains("if (leader && e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused())"),
+        "Space c is still the chord prefix"
+    );
+    assert!(!html.contains("leaderC && e.key === 'c'"), "Space c c no longer copies");
+}

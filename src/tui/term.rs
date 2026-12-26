@@ -147,7 +147,7 @@ fn run_loop(terminal: &mut Terminal<AnsiBackend<Stdout>>, app: &mut App) -> i32 
                 Err(_) => return 1,
             }
         }
-        // `Space c c` hands a task key to the system clipboard via OSC 52,
+        // `Space c p` hands a task key to the system clipboard via OSC 52,
         // which Ghostty, iTerm2 and Terminal.app all honour.
         if let Some(key) = app.clipboard_request.take() {
             let payload = base64(key.as_bytes());
@@ -429,7 +429,7 @@ pub fn handle_key(app: &mut App, key: &KeyEvent) {
         }
         if app.pending_space_c {
             app.pending_space_c = false;
-            if matches!(key.code, KeyCode::Char('c')) {
+            if matches!(key.code, KeyCode::Char('p')) {
                 app.copy_selected_key();
             }
             return;

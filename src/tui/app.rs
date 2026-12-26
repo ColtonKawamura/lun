@@ -4300,7 +4300,7 @@ impl App {
         self.list_scroll = 0;
     }
 
-    /// `Space c c`: copy the selected card's task key. The event loop writes
+    /// `Space c p`: copy the selected card's task key. The event loop writes
     /// it to the system clipboard with OSC 52.
     pub fn copy_selected_key(&mut self) {
         match self.active_card.clone() {

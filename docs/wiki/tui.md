@@ -55,7 +55,7 @@ All Projects
 | `g d` | Delete the selected project (dialog) |
 | `g b` / `g l` | Board view / List view |
 | `gg` / `G` | First / last card |
-| `Space c c` | Copy the selected card's task key (OSC 52) |
+| `Space c p` | Copy the selected card's task key (OSC 52) |
 | `Space f f` | Find a card by title: live fuzzy picker (title and key). `↑`/`↓` move, `Enter` opens the card, `Esc` closes |
 | `Space f g` | Find text inside a card: live search over notes, logs, links, attachment names, labels and branch. `Enter` opens the card |
 | `Ctrl+L` / `o` | Open the selected card's first link |

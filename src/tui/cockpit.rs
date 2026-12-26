@@ -1639,7 +1639,7 @@ pub fn paint_help(buf: &mut Buffer, area: Rect, app: &App) {
         ("u", "Undo the last card move"),
         ("Enter", "Open card detail · expand a section"),
         ("Ctrl+L", "Open first link on the selected card"),
-        ("Space c c", "Copy the selected card's task key"),
+        ("Space c p", "Copy the selected card's task key"),
         ("Space f f", "Find a card by title (live fuzzy picker)"),
         ("Space f g", "Find text inside a card (notes, logs, links, files)"),
         ("a", "New card in the focused column"),

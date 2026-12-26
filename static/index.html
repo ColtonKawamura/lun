@@ -983,7 +983,7 @@ body {
 .undo-toast.active { display: flex; }
 .undo-toast button { background: none; border: none; color: #c4b5fd; font-weight: 700; cursor: pointer; font-size: 12.5px; padding: 0; }
 
-/* Copy toast (<leader>c c copied a task key). Click-through, no button. */
+/* Copy toast (<leader>c p copied a task key). Click-through, no button. */
 .copy-toast {
   position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%);
   background: #1a1b21; color: var(--text); border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1734,7 +1734,7 @@ body {
       <tr><td>u</td><td>Undo the last card move</td></tr>
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
-      <tr><td>Space c c</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
+      <tr><td>Space c p</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
@@ -1798,7 +1798,7 @@ let gBuffer = '';
 let gBufferTimer = null;
 let leader = false;
 let leaderTimer = null;
-let leaderC = false; // Space c is waiting for the second c (<leader>c c copies the task key)
+let leaderC = false; // Space c is waiting for the second key (<leader>c p copies the task key)
 let leaderF = false; // Space f is waiting for the second key (<leader>f f titles, <leader>f g text)
 let leaderL = false; // Space l is waiting for the second l (<leader>l l opens the quick log pop-up)
 // The quick log pop-up (<leader>l l): the card it writes to, and what had
@@ -5406,9 +5406,9 @@ function handleKeyboard(e) {
     return;
   }
 
-  // <leader>c c (Space, c, c) copies the selected card's task key. The first c
-  // clears `leader`, so h/l/p cannot fire in the middle of the chord.
-  if (leaderC && e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
+  // <leader>c p (Space, c, p) copies the selected card's task key. The first c
+  // clears `leader`, so h/l cannot fire in the middle of the chord.
+  if (leaderC && e.key === 'p' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
     e.preventDefault();
     leaderC = false;
     clearTimeout(leaderTimer);
@@ -5609,7 +5609,7 @@ function textFieldHasFocus() {
 }
 
 // Copy a task key (e.g. T-ne64) to the clipboard with a short toast. Used by
-// <leader>c c on the board and by the task modal's Copy Task ID button.
+// <leader>c p on the board and by the task modal's Copy Task ID button.
 // navigator.clipboard exists only in secure contexts, and the board is served
 // over plain http on the Tailscale IP, so there the execCommand('copy')
 // fallback is the path that runs.
@@ -5640,7 +5640,7 @@ function copyTaskKey(key) {
   }
 }
 
-// <leader>c c: copy the selected card's task key.
+// <leader>c p: copy the selected card's task key.
 function copySelectedTaskKey() {
   copyTaskKey(activeCard?.key);
 }
