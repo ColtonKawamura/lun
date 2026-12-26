@@ -1031,8 +1031,11 @@ body {
 #commitMsgHint { font-size: 10.5px; color: #6c707a; margin: 7px 0 0; overflow-wrap: anywhere; }
 #commitMsgHint code { color: #a4a8b2; font-size: 10.5px; }
 
-/* Quick log entry (<leader>l l): one line posted to the selected card's log. */
-#quickLogOverlay .palette.dp-box input[type=text] {
+/* Quick log entry (<leader>l l): a log box posted to the selected card's log.
+   Enter logs, Shift+Enter adds a line, and the box grows with its text (up to
+   180px, then it scrolls), like the task window's log row. */
+#quickLogOverlay .palette.dp-box textarea#quickLogInput {
+  display: block;
   width: 100%;
   margin: 4px 0 0;
   padding: 8px 10px;
@@ -1040,15 +1043,21 @@ body {
   color: var(--text);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 8px;
+  font-family: inherit;
   font-size: 13px;
+  line-height: 1.4;
+  resize: none;
+  min-height: 33px;
+  max-height: 180px;
+  overflow-y: auto;
 }
-#quickLogOverlay .palette.dp-box input[type=text]:focus-visible {
+#quickLogOverlay .palette.dp-box textarea#quickLogInput:focus-visible {
   outline: none;
   border-color: rgba(124, 92, 255, 0.65);
   box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
 }
 @media (max-width: 700px) {
-  #quickLogOverlay .palette.dp-box input[type=text] { font-size: 16px; }
+  #quickLogOverlay .palette.dp-box textarea#quickLogInput { font-size: 16px; }
 }
 
 /* The column's leader number (`Space 3` sends a card here). */
@@ -1695,12 +1704,12 @@ body {
   </div>
 </div>
 
-<!-- Quick log entry: Space l l opens a one-line log box for the selected card -->
+<!-- Quick log entry: Space l l opens a log box for the selected card (Enter logs, Shift+Enter adds a line) -->
 <div class="palette-overlay" id="quickLogOverlay">
   <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="qlTitle">
     <h3 id="qlTitle">Quick log</h3>
     <p id="qlSummary"></p>
-    <input type="text" id="quickLogInput" placeholder="Add a log entry" autocomplete="off" spellcheck="false">
+    <textarea id="quickLogInput" rows="1" placeholder="Add a log entry (Enter: log, Shift+Enter: new line)" autocomplete="off" spellcheck="false"></textarea>
     <p class="dp-err" id="qlError"></p>
     <div class="dp-actions">
       <button class="btn btn-secondary" id="qlCancel">Cancel</button>
@@ -1726,7 +1735,7 @@ body {
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
       <tr><td>Space c c</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
-      <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a line to the selected card's log</td></tr>
+      <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
       <tr><td>Space v</td><td>Toggle vim keys in the notes editor (off by default; remembered per browser; desktop only, hidden on touch)</td></tr>
@@ -2679,10 +2688,12 @@ function setupEventListeners() {
     if (e.target === e.currentTarget) resolveCommitMsg(null);
   });
 
-  // Quick log pop-up (<leader>l l): Enter or Log posts the line, Cancel, Esc or
-  // a click outside closes without writing. Enter/Esc/Tab are in handleKeyboard.
+  // Quick log pop-up (<leader>l l): Enter or Log posts the message, Shift+Enter
+  // adds a line, Cancel, Esc or a click outside closes without writing. The box
+  // grows with its text. Enter/Esc/Tab are in handleKeyboard.
   document.getElementById('qlOk').addEventListener('click', submitQuickLog);
   document.getElementById('qlCancel').addEventListener('click', closeQuickLog);
+  document.getElementById('quickLogInput').addEventListener('input', growQuickLogInput);
   document.getElementById('quickLogOverlay').addEventListener('click', e => {
     if (e.target === e.currentTarget) closeQuickLog();
   });
@@ -3188,10 +3199,18 @@ async function addLogMessage() {
 }
 
 // <leader>l l: pop-up quick log entry for the selected card. Enter or Log
-// posts the line to POST /api/tasks/{key}/logs (the same endpoint the task
-// window's log row uses); Esc, Cancel or a click outside closes without
-// writing, and a blank box writes nothing. The dialog's branch at the top of
-// handleKeyboard owns Enter, Esc and Tab while it is open.
+// posts the message to POST /api/tasks/{key}/logs (the same endpoint the task
+// window's log row uses); Shift+Enter adds a line, and the box grows with its
+// text; Esc, Cancel or a click outside closes without writing, and a blank box
+// writes nothing. The dialog's branch at the top of handleKeyboard owns Enter,
+// Shift+Enter, Esc and Tab while it is open.
+function growQuickLogInput() {
+  const input = document.getElementById('quickLogInput');
+  if (!input) return;
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+}
+
 function openQuickLog() {
   // In the task window the open task is the one being logged, even if a board
   // key that fell through behind the window moved activeCard.
@@ -3206,6 +3225,7 @@ function openQuickLog() {
   const input = document.getElementById('quickLogInput');
   input.value = '';
   document.getElementById('quickLogOverlay').classList.add('active');
+  growQuickLogInput();
   input.focus();
 }
 
@@ -5075,8 +5095,8 @@ function handleKeyboard(e) {
     return;
   }
   // The quick log pop-up owns the keyboard while it is open: Enter posts the
-  // line, Esc cancels, Tab stays inside the dialog and every other key types
-  // into its box and reaches nothing behind it.
+  // message, Shift+Enter in the box adds a line, Esc cancels, Tab stays inside
+  // the dialog and every other key types into its box and reaches nothing behind it.
   if (document.getElementById('quickLogOverlay').classList.contains('active')) {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Tab') {
@@ -5095,6 +5115,9 @@ function handleKeyboard(e) {
       e.preventDefault();
       closeQuickLog();
     } else if (e.key === 'Enter') {
+      // Shift+Enter in the text box is the textarea's own newline; on a
+      // button it keeps its old meaning.
+      if (e.shiftKey && document.activeElement && document.activeElement.id === 'quickLogInput') return;
       e.preventDefault();
       // A keyboard user who tabbed to Cancel means Cancel, not Log.
       if (document.activeElement && document.activeElement.id === 'qlCancel') closeQuickLog();

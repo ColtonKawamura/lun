@@ -377,3 +377,47 @@ fn card_log_preview_shows_the_full_message() {
         );
     }
 }
+
+#[test]
+fn quick_log_box_takes_newlines_and_grows() {
+    // Colton's ask (T-6nyx): the Space l l quick log pop-up takes Shift+Enter
+    // for new lines, and its text box grows with the text.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    // The box is a textarea: a single-line input cannot hold a newline.
+    let id = html.find("id=\"quickLogInput\"").expect("the quick log box");
+    assert_eq!(
+        &html[html[..id].rfind('<').expect("tag start")..id],
+        "<textarea ",
+        "the quick log box must be a textarea"
+    );
+    assert!(html[id..].starts_with("id=\"quickLogInput\" rows=\"1\""), "one-row textarea that grows");
+    // Shift+Enter in the box is left to the textarea's own newline; the
+    // dialog's Enter branch does not `preventDefault` it, so it does not post.
+    assert!(
+        html.contains("if (e.shiftKey && document.activeElement && document.activeElement.id === 'quickLogInput') return;"),
+        "Shift+Enter must stay the textarea's newline, not post the message"
+    );
+    // The box grows with its text: an input listener sizes it to scrollHeight,
+    // capped at 180px, and opening the dialog resizes it for the empty box.
+    assert!(html.contains("function growQuickLogInput()"));
+    assert!(html.contains("document.getElementById('quickLogInput').addEventListener('input', growQuickLogInput);"));
+    assert!(html.contains("input.style.height = Math.min(input.scrollHeight, 180) + 'px';"));
+    let open = html.find("function openQuickLog()").expect("openQuickLog");
+    let open_body = &html[open..open + html[open..].find("\n}").unwrap()];
+    assert!(open_body.contains("growQuickLogInput();"), "opening resets the box to fit its (empty) text");
+    // The stylesheet sizes the textarea itself, caps it at 180px and scrolls
+    // past the cap.
+    let style = html
+        .split_once("<style>")
+        .and_then(|(_, r)| r.split_once("</style>"))
+        .expect("the page's style block")
+        .0;
+    let bodies = css_rules_for(style, "#quickLogOverlay .palette.dp-box textarea#quickLogInput");
+    assert!(!bodies.is_empty(), "no quick log textarea CSS rule in the page");
+    for want in ["max-height: 180px", "overflow-y: auto", "resize: none", "min-height: 33px"] {
+        assert!(
+            bodies.iter().any(|b| b.to_ascii_lowercase().contains(want)),
+            "the quick log textarea rule must declare `{want}`"
+        );
+    }
+}

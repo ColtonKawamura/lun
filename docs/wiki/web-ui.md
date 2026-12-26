@@ -245,7 +245,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `x`: Archive the selected card (Undo toast for 10 seconds). It no longer closes the task
 - `/`: Command palette. The `/` is not typed into the palette input
 - `Space c c`: Copy the selected card's task key (e.g. `T-ne64`) to the clipboard, with a short toast. Space is the leader key, so press Space, `c`, then `c` within 0.8 s. Works on the board, in the list and in the task modal (normal mode, not while a field is being edited)
-- `Space l l`: Quick log entry. Space, `l`, then `l` within 0.8 s opens a pop-up naming the selected card with one text box: `Enter` or **Log** adds the line to the task's history (markdown supported), `Esc`, **Cancel** or a click outside closes without writing, and a blank box writes nothing. Works from the board and from the task window in normal mode
+- `Space l l`: Quick log entry. Space, `l`, then `l` within 0.8 s opens a pop-up naming the selected card with one text box: `Enter` or **Log** adds the message to the task's history (markdown supported), `Shift+Enter` adds a new line, and the box grows with its text (up to 180 px, then it scrolls); `Esc`, **Cancel** or a click outside closes without writing, and a blank box writes nothing. Works from the board and from the task window in normal mode
 
 ## Live updates
 
@@ -327,7 +327,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v16`; a UI change bumps that name so the previous
+- Names its cache `lun-v17`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
