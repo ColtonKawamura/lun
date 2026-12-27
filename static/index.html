@@ -357,6 +357,41 @@ body {
   color: #a4a8b2;
   font-variant-numeric: tabular-nums;
 }
+/* Closed column: type how many days back the column shows (T-3256). */
+.closed-days {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: #9a9eaa;
+}
+.closed-days input {
+  width: 3.6em;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.closed-days input:hover { border-color: rgba(255, 255, 255, 0.16); }
+.closed-days input:focus-visible {
+  outline: none;
+  border-color: rgba(124, 92, 255, 0.65);
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+}
+.closed-note {
+  padding: 0 12px 6px;
+  font-size: 10.5px;
+  color: #5f636d;
+  text-align: center;
+}
 .card-list {
   padding: 6px;
   overflow-y: auto;
@@ -1347,6 +1382,9 @@ body {
     scroll-snap-align: start;
   }
   .column-header { padding: 10px 12px 8px; }
+  .closed-days { margin-left: 6px; gap: 4px; }
+  /* iOS zooms the page on a focused input under 16px (T-3256). */
+  .closed-days input { font-size: 16px; height: 30px; width: 3.2em; padding: 0 4px; }
   .header { padding: 8px 12px; gap: 8px; }
   .brand { flex-direction: row; align-items: center; gap: 8px; }
   .brand::before { width: 6px; height: 6px; }
@@ -1476,7 +1514,8 @@ body {
     <div class="card-list" id="backlog"></div>
   </div>
   <div class="column" data-status="closed">
-    <div class="column-header"><span class="col-num" title="Space 6 moves the selected card here">6</span>Closed <span class="count">0</span></div>
+    <div class="column-header"><span class="col-num" title="Space 6 moves the selected card here">6</span>Closed <span class="closed-days" title="Show closed cards updated in the last N days"><input type="number" id="closedDaysInput" min="0" step="1" inputmode="numeric" aria-label="Days"> days</span><span class="count">0</span></div>
+    <div class="closed-note" id="closedNote" hidden></div>
     <div class="card-list" id="closed"></div>
   </div>
 </div>
@@ -2335,13 +2374,43 @@ function paintColumnNumbers() {
   });
 }
 
+// The Closed column shows only cards updated in the last N days, so old
+// finished work stops piling up on the board (Colton, T-3256). N is typed in
+// the column header and remembered per browser; the default is 7.
+const CLOSED_DAYS_KEY = 'lun.closedDays';
+const CLOSED_DAYS_DEFAULT = 7;
+function loadClosedDays() {
+  try {
+    const v = parseInt(localStorage.getItem(CLOSED_DAYS_KEY), 10);
+    return Number.isFinite(v) && v >= 0 ? v : CLOSED_DAYS_DEFAULT;
+  } catch (e) { return CLOSED_DAYS_DEFAULT; }
+}
+let closedDays = loadClosedDays();
+
 function renderBoard() {
+  // A typed search shows every match, however long ago it was closed.
+  const searching = document.getElementById('searchInput').value.trim() !== '';
   STATUS_ORDER.forEach(status => {
     const container = document.getElementById(status);
     const col = container.closest('.column');
-    const colTasks = tasks.filter(t => t.status === status);
+    let colTasks = tasks.filter(t => t.status === status);
+    let hidden = 0;
+    if (status === 'closed' && !searching) {
+      const cutoff = Date.now() - closedDays * 86400000;
+      const all = colTasks.length;
+      colTasks = colTasks.filter(t => {
+        const ts = Date.parse(t.updated_at);
+        return Number.isFinite(ts) ? ts >= cutoff : true;
+      });
+      hidden = all - colTasks.length;
+    }
     col.querySelector('.count').textContent = colTasks.length;
     container.innerHTML = colTasks.map(t => cardHtml(t)).join('');
+    if (status === 'closed') {
+      const note = document.getElementById('closedNote');
+      note.hidden = hidden === 0;
+      note.textContent = `${hidden} older hidden`;
+    }
   });
   setActiveCard();
   applyCommitPreviews();
@@ -2575,6 +2644,25 @@ function setActiveCard() {
 
 // Event listeners
 function setupEventListeners() {
+  // Closed column days window (T-3256): typing a number re-renders the column
+  // and is remembered per browser. A blank or invalid answer falls back to 7.
+  const closedDaysInput = document.getElementById('closedDaysInput');
+  closedDaysInput.value = closedDays;
+  closedDaysInput.addEventListener('change', () => {
+    let v = parseInt(closedDaysInput.value, 10);
+    if (!Number.isFinite(v) || v < 0) v = CLOSED_DAYS_DEFAULT;
+    closedDays = v;
+    closedDaysInput.value = v;
+    try { localStorage.setItem(CLOSED_DAYS_KEY, String(v)); } catch (e) { /* ignore */ }
+    renderBoard();
+  });
+  // Enter commits and hands the keyboard back to the board. The keypress must
+  // stop here: once the box is blurred the board's own Enter would open the
+  // selected card.
+  closedDaysInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); closedDaysInput.blur(); }
+  });
+
   // Board card clicks – set activeCard before opening modal
   document.getElementById('boardView').addEventListener('click', e => {
     // The link chip on a card's back opens the link, not the modal.

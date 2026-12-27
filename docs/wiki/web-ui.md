@@ -16,6 +16,7 @@ lun serve 127.0.0.1:8080         # Local only
 - **Responsive**: Works on desktop, tablet, and mobile
 - **Touch-friendly**: Thumb-sized header controls, cards drag between columns, and columns snap-scroll on phones. A swipe scrolls the column even when it starts on a card (cards use `touch-action: pan-x pan-y`); holding a card for 350 ms lifts it to drag, and the browser's own scroll cancels that hold. Pull-to-refresh only fires outside a column, so a flick down a column never reloads the board.
 - **Offline**: Service worker caches the app shell and API responses
+- **Closed window**: the Closed column shows only cards updated in the last N days (default 7). Type the number in the column header; it is remembered per browser, the count badge shows the cards shown, and a note names how many older cards are hidden. A typed search shows every match, and the CLI, TUI, list view and API still see every card
 - **Live**: the board pushes updates over server-sent events (`/api/events`), so a card moves the moment an agent's CLI or the TUI touches it — no reload, no polling
 - **Markdown**: Notes render live, Obsidian-style: every line shows rendered, and only the line you are editing shows its raw markdown. Logs render markdown and link bare URLs
 - **Math**: KaTeX renders equations (`$F=ma$`)
@@ -327,7 +328,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v18`; a UI change bumps that name so the previous
+- Names its cache `lun-v19`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

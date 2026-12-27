@@ -442,3 +442,47 @@ fn copy_chord_is_space_c_p() {
     );
     assert!(!html.contains("leaderC && e.key === 'c'"), "Space c c no longer copies");
 }
+
+#[test]
+fn closed_column_has_a_days_window() {
+    // Colton's ask (T-3256): the Closed column shows only cards updated in
+    // the last N days. N is typed in the column header, defaults to 7, and
+    // is remembered per browser; cards older than the window are named.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("id=\"closedDaysInput\""),
+        "the Closed column header holds the days input"
+    );
+    assert!(
+        html.contains("const CLOSED_DAYS_DEFAULT = 7;"),
+        "the window defaults to 7 days"
+    );
+    assert!(
+        html.contains("closedDaysInput.addEventListener('change'"),
+        "typing a number re-renders the column"
+    );
+    assert!(
+        html.contains("const cutoff = Date.now() - closedDays * 86400000;"),
+        "renderBoard narrows the closed column by the window"
+    );
+    assert!(
+        html.contains("Date.parse(t.updated_at)"),
+        "the window is measured from each card's updated_at"
+    );
+    assert!(
+        html.contains("id=\"closedNote\""),
+        "cards older than the window are named, not silently gone"
+    );
+    assert!(
+        html.contains("const CLOSED_DAYS_KEY = 'lun.closedDays';"),
+        "the number is stored under the documented name"
+    );
+    assert!(
+        html.contains("if (status === 'closed' && !searching) {"),
+        "a typed search is not narrowed by the window"
+    );
+    assert!(
+        html.contains("e.preventDefault(); e.stopPropagation(); closedDaysInput.blur();"),
+        "Enter commits without also opening the selected card"
+    );
+}
