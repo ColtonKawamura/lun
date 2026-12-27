@@ -4,6 +4,7 @@
 //! order, status codes, error texts and bodies follow the server this replaced; each handler notes the old behaviour it keeps.
 
 use std::io;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -16,6 +17,7 @@ use crate::http::multipart::{self, Multipart};
 use crate::http::{self, BodyError, Exchange, Found, Reply, Response, Router, StreamWriter};
 use crate::json::{Map, Number, ToJson, Value};
 use crate::markdown::{render_log_markdown, render_markdown, render_markdown_unit};
+use crate::serving::{self, Serving};
 
 /// The web app, embedded at build time. The list is explicit: a missing file
 /// fails the build, and `tests/server_static.rs` checks every file in
@@ -46,6 +48,11 @@ pub struct ServerState {
     /// The board directory (parent of `.lun/`), full path and `~`-form.
     pub board_root: String,
     pub board_display: String,
+    /// The address this server listens on.
+    pub addr: SocketAddr,
+    /// Where running servers list themselves (`None`: this one is unlisted
+    /// and sees no others).
+    pub serving_dir: Option<PathBuf>,
     /// Live board updates. Every successful write publishes one event here
     /// and `/api/events` streams them to every open tab.
     pub events: Arc<Bus>,
@@ -159,16 +166,44 @@ pub fn serve(lun: Lun, data_dir: PathBuf, bind: &str) -> io::Result<()> {
     let listener = http::bind(bind)?;
     // Same line, same shape, as the log output the LaunchAgent logs hold.
     eprintln!("{}  INFO lun::server: lun serve: listening on {}", log_stamp(SystemTime::now()), bind);
-    serve_listener(lun, data_dir, listener)
+    // List this board for the other boards' switchers. Failing to is not a
+    // reason to refuse to serve it.
+    let serving_dir = crate::root::home_dir().map(|h| serving::dir(&h));
+    let _listed = match (&serving_dir, listener.local_addr()) {
+        (Some(dir), Ok(addr)) => {
+            let entry = Serving { root: board_root(&data_dir).display().to_string(), addr };
+            serving::register(dir, &entry)
+                .map_err(|e| eprintln!("lun serve: warning: other boards cannot list this one: {e}"))
+                .ok()
+        }
+        _ => None,
+    };
+    run(lun, data_dir, listener, serving_dir)
+}
+
+fn board_root(data_dir: &Path) -> PathBuf {
+    data_dir.parent().map(PathBuf::from).unwrap_or_else(|| data_dir.to_path_buf())
 }
 
 /// Serve on an already-bound listener (tests bind port 0 and pass it in).
+/// The server is not listed for other boards.
 pub fn serve_listener(lun: Lun, data_dir: PathBuf, listener: std::net::TcpListener) -> io::Result<()> {
-    let board_root = data_dir.parent().map(PathBuf::from).unwrap_or_else(|| data_dir.clone());
+    run(lun, data_dir, listener, None)
+}
+
+fn run(
+    lun: Lun,
+    data_dir: PathBuf,
+    listener: std::net::TcpListener,
+    serving_dir: Option<PathBuf>,
+) -> io::Result<()> {
+    let board_root = board_root(&data_dir);
     let state = Arc::new(ServerState {
         lun: Arc::new(Mutex::new(lun)),
         board_display: crate::root::display_path(&board_root, crate::root::home_dir().as_deref()),
         board_root: board_root.display().to_string(),
+        addr: listener.local_addr()?,
+        serving_dir,
         data_dir,
         events: Arc::new(Bus::new()),
         rev: AtomicU64::new(0),
@@ -181,6 +216,7 @@ pub fn serve_listener(lun: Lun, data_dir: PathBuf, listener: std::net::TcpListen
 fn build_router() -> Router<Handler> {
     let routes: &[(&'static str, &'static str, Handler)] = &[
         ("/api/board", "GET", board_info as Handler),
+        ("/api/boards", "GET", list_boards as Handler),
         ("/api/projects", "GET", list_projects as Handler),
         ("/api/projects", "POST", create_project as Handler),
         ("/api/projects/{key}", "GET", project_by_key as Handler),
@@ -595,6 +631,51 @@ fn board_info(st: &ServerState, _ex: &mut Exchange<'_>, _p: &Params) -> Reply {
             ("display", Value::String(st.board_display.clone())),
         ]),
     )
+}
+
+/// Every board being served on this machine, this one last: the switcher
+/// starts on the first row, so `Space c b`, `Enter` goes to the other board.
+fn list_boards(st: &ServerState, _ex: &mut Exchange<'_>, _p: &Params) -> Reply {
+    let home = crate::root::home_dir();
+    let mut boards: Vec<(String, Serving)> = st
+        .serving_dir
+        .as_deref()
+        .map(serving::running)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|s| s.addr != st.addr)
+        .map(|s| (crate::root::display_path(Path::new(&s.root), home.as_deref()), s))
+        .collect();
+    boards.sort_by(|a, b| a.0.cmp(&b.0));
+    boards.push((st.board_display.clone(), Serving { root: st.board_root.clone(), addr: st.addr }));
+    let rows = boards
+        .into_iter()
+        .map(|(display, s)| {
+            obj(vec![
+                ("root", Value::String(s.root)),
+                ("display", Value::String(display)),
+                ("address", Value::String(s.addr.to_string())),
+                ("host", link_host(st.addr, s.addr).map_or(Value::Null, Value::String)),
+                ("port", int(i64::from(s.addr.port()))),
+                ("current", Value::Bool(s.addr == st.addr)),
+            ])
+        })
+        .collect();
+    json_value(200, Value::Array(rows))
+}
+
+/// The host to put in a link from the board at `here` to the one at `there`.
+/// `None` means the name already in the address bar: it reaches `there` too
+/// when both listen on one address or `there` listens on all of them, and it
+/// keeps a hostname a hostname.
+fn link_host(here: SocketAddr, there: SocketAddr) -> Option<String> {
+    if there.ip() == here.ip() || there.ip().is_unspecified() {
+        return None;
+    }
+    Some(match there {
+        SocketAddr::V4(a) => a.ip().to_string(),
+        SocketAddr::V6(a) => format!("[{}]", a.ip()),
+    })
 }
 
 fn list_projects(st: &ServerState, _ex: &mut Exchange<'_>, _p: &Params) -> Reply {
@@ -1538,4 +1619,18 @@ fn log_stamp(now: SystemTime) -> String {
         (rem % 3600) / 60,
         rem % 60
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_to_another_board_keeps_the_address_bar_name_when_it_can() {
+        let host = |here: &str, there: &str| link_host(here.parse().unwrap(), there.parse().unwrap());
+        assert_eq!(host("100.71.0.1:9120", "100.71.0.1:9121"), None, "same address, other port");
+        assert_eq!(host("127.0.0.1:9120", "0.0.0.0:9121"), None, "it listens everywhere");
+        assert_eq!(host("127.0.0.1:9120", "100.71.0.1:9121"), Some("100.71.0.1".to_string()));
+        assert_eq!(host("127.0.0.1:9120", "[::1]:9121"), Some("[::1]".to_string()));
+    }
 }

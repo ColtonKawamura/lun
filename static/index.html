@@ -1204,6 +1204,8 @@ body {
   flex-wrap: wrap;
 }
 .finder-meta .fd-key { font-family: var(--mono); font-size: 10px; color: #6c707a; }
+/* The board already open, in the board switcher. */
+.finder-meta .fd-current { color: var(--accent-light); }
 .finder-meta .fd-status { color: var(--fd-status, #9a9eaa); }
 .finder-meta .fd-status::before {
   content: '';
@@ -1667,7 +1669,8 @@ body {
 </div>
 
 <!-- Finder: `Space f f` finds a card by title, `Space f g` finds text inside
-     a card (notes, logs, links, attachments, labels, branch). -->
+     a card (notes, logs, links, attachments, labels, branch), `Space c b`
+     switches to another board. -->
 <div class="palette-overlay" id="finderOverlay">
   <div class="palette finder" role="dialog" aria-modal="true" aria-labelledby="finderLabel">
     <div class="finder-head">
@@ -1678,7 +1681,7 @@ body {
     <div class="palette-results finder-results" id="finderResults"></div>
     <div class="finder-foot">
       <span><kbd>↑</kbd> <kbd>↓</kbd> move</span>
-      <span><kbd>Enter</kbd> open card</span>
+      <span><kbd>Enter</kbd> <span id="finderAction">open card</span></span>
       <span><kbd>Esc</kbd> close</span>
     </div>
   </div>
@@ -1766,6 +1769,7 @@ body {
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
       <tr><td>Space c p</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
+      <tr><td>Space c b</td><td>Switch board — every board being served on this machine, filters as you type</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
@@ -1804,6 +1808,7 @@ body {
   <span><kbd>space f f/g</kbd> find</span>
   <span><kbd>f</kbd> filter</span>
   <span><kbd>/</kbd> project</span>
+  <span><kbd>space c b</kbd> board</span>
   <span><kbd>?</kbd> help</span>
 </div>
 
@@ -1829,21 +1834,23 @@ let gBuffer = '';
 let gBufferTimer = null;
 let leader = false;
 let leaderTimer = null;
-let leaderC = false; // Space c is waiting for the second key (<leader>c p copies the task key)
+let leaderC = false; // Space c is waiting for the second key (<leader>c p copies the task key, <leader>c b switches board)
 let leaderF = false; // Space f is waiting for the second key (<leader>f f titles, <leader>f g text)
 let leaderL = false; // Space l is waiting for the second l (<leader>l l opens the quick log pop-up)
 // The quick log pop-up (<leader>l l): the card it writes to, and what had
 // focus before it opened (focus goes back there when it closes).
 let quickLogKey = null;
 let quickLogPrevFocus = null;
-// The open finder: 'title' (Space f f) or 'text' (Space f g). `finderItems`
-// holds the rows on screen: title mode wraps {task, score, indices}, text mode
-// is the server's {task_key, title, status, project_id, field, snippet, hits}.
+// The open finder: 'title' (Space f f), 'text' (Space f g) or 'board' (Space
+// c b). `finderItems` holds the rows on screen: title mode wraps {task, score,
+// indices}, board mode {board, score, indices}, text mode is the server's
+// {task_key, title, status, project_id, field, snippet, hits}.
 let finderOpen = false;
 let finderMode = 'title';
 let finderItems = [];
 let finderSelected = 0;
 let finderAllTasks = [];
+let finderBoards = [];
 let finderSeq = 0;
 let finderTimer = null;
 let modalFieldIndex = 0;
@@ -5484,6 +5491,15 @@ function handleKeyboard(e) {
     copySelectedTaskKey();
     return;
   }
+  // <leader>c b switches board. Not from the task window: leaving the page
+  // would drop edits that are not saved yet.
+  if (leaderC && e.key === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
+    e.preventDefault();
+    leaderC = false;
+    clearTimeout(leaderTimer);
+    if (!modal.classList.contains('active')) openFinder('board');
+    return;
+  }
   if (leader && e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
     e.preventDefault();
     leader = false;
@@ -6068,16 +6084,18 @@ function applyFiltersFromUrl() {
   }
 }
 
-// ── Finder: `Space f f` by title, `Space f g` inside a card ────────────────
+// ── Finder: `Space f f` by title, `Space f g` inside a card, `Space c b` boards ──
 // Telescope-shaped. ff ranks every non-archived card by a fuzzy match on its
 // title (and task key) and filters as you type, client-side. fg asks the
 // server for one row per card whose title, notes, labels, branch, links,
 // attachments or log messages contain the text, with a snippet. Either way
 // Enter opens the card's task window, even when the current board filter
-// hides that card.
+// hides that card. cb lists the boards being served on this machine and Enter
+// goes to the picked one.
 const FINDER_MODES = {
-  title: {label: 'ff · find card by title', placeholder: 'Card title or key…'},
-  text: {label: 'fg · find text inside a card', placeholder: 'Notes, logs, links, files…'},
+  title: {label: 'ff · find card by title', placeholder: 'Card title or key…', action: 'open card'},
+  text: {label: 'fg · find text inside a card', placeholder: 'Notes, logs, links, files…', action: 'open card'},
+  board: {label: 'cb · switch board', placeholder: 'Board directory…', action: 'switch board'},
 };
 
 function openFinder(mode) {
@@ -6092,11 +6110,30 @@ function openFinder(mode) {
   const input = document.getElementById('finderInput');
   input.value = '';
   input.placeholder = spec.placeholder;
+  document.getElementById('finderAction').textContent = spec.action;
   document.getElementById('finderCount').textContent = '';
   document.getElementById('finderOverlay').classList.add('active');
   paintFinderItems([], '');
   input.focus();
   if (mode === 'title') loadFinderTasks();
+  if (mode === 'board') loadFinderBoards();
+}
+
+async function loadFinderBoards() {
+  let all = [];
+  try {
+    const res = await fetch('/api/boards');
+    all = res.ok ? await res.json() : [];
+  } catch (e) { all = []; }
+  if (!finderOpen || finderMode !== 'board') return;
+  finderBoards = all;
+  renderFinder();
+}
+
+// A board without a `host` answers on the name this page was opened with, so
+// a hostname in the address bar stays one.
+function boardUrl(board) {
+  return `${location.protocol}//${board.host || location.hostname}:${board.port}/`;
 }
 
 async function loadFinderTasks() {
@@ -6122,14 +6159,14 @@ function closeFinder() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
 
-// The input changed: title mode filters what is already loaded; text mode asks
-// the server after 140 ms of quiet (one request per pause, stale answers
+// The input changed: title and board mode filter what is already loaded; text
+// mode asks the server after 140 ms of quiet (one request per pause, stale answers
 // dropped by their sequence number).
 function onFinderInput() {
   if (!finderOpen) return;
   finderSelected = 0;
   const q = document.getElementById('finderInput').value.trim();
-  if (finderMode === 'title') {
+  if (finderMode !== 'text') {
     renderFinder();
     return;
   }
@@ -6157,8 +6194,18 @@ function onFinderInput() {
 }
 
 function renderFinder() {
-  if (!finderOpen || finderMode !== 'title') return;
+  if (!finderOpen || finderMode === 'text') return;
   const q = document.getElementById('finderInput').value.trim();
+  if (finderMode === 'board') {
+    // The server lists this board last, so with no query the first row is
+    // another board. The sort is stable, so ties keep that order.
+    finderItems = finderBoards
+      .map(board => ({board, ...fuzzyMatch(board.display, q)}))
+      .filter(row => row.indices)
+      .sort((a, b) => b.score - a.score);
+    paintFinderItems(finderItems, q);
+    return;
+  }
   if (!q) {
     // Recently updated first, like telescope listing the cwd before a query.
     const rows = finderAllTasks
@@ -6196,7 +6243,7 @@ function paintFinderItems(rows, q) {
   if (!rows.length) {
     finderSelected = 0;
     count.textContent = '';
-    const empty = !q
+    const empty = finderMode === 'board' ? (q ? 'No matching boards.' : 'No boards.') : !q
       ? (finderMode === 'text' ? 'Type to search inside cards — notes, logs, links, files.' : 'No cards.')
       : 'No matching cards.';
     box.innerHTML = `<div class="finder-empty">${escapeHtml(empty)}</div>`;
@@ -6205,6 +6252,15 @@ function paintFinderItems(rows, q) {
   if (finderSelected >= rows.length) finderSelected = rows.length - 1;
   count.textContent = rows.length === 1 ? '1 match' : `${rows.length}${rows.length === 60 ? '+' : ''} matches`;
   box.innerHTML = rows.map((row, i) => {
+    if (row.board) {
+      return `<div class="finder-item${i === finderSelected ? ' active' : ''}" data-i="${i}">
+      <div class="finder-title">${highlightHtml(row.board.display, row.indices)}</div>
+      <div class="finder-meta">
+        <span class="fd-key">${escapeHtml(row.board.address)}</span>
+        ${row.board.current ? '<span class="fd-current">this board</span>' : ''}
+      </div>
+    </div>`;
+    }
     const task = row.task || row;
     const key = task.task_key || '';
     const title = task.title || '';
@@ -6299,6 +6355,11 @@ function moveFinderSelection(delta) {
 async function openFinderSelection() {
   const row = finderItems[finderSelected];
   if (!row) return;
+  if (row.board) {
+    closeFinder();
+    if (!row.board.current) location.href = boardUrl(row.board);
+    return;
+  }
   const key = row.task ? row.task.task_key : row.task_key;
   if (!key) return;
   closeFinder();

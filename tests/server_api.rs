@@ -505,3 +505,33 @@ fn closed_column_has_a_days_window() {
         "Enter commits without also opening the selected card"
     );
 }
+
+#[test]
+fn space_c_b_switches_board() {
+    // Colton's ask (T-djqv): Space c b opens a finder over the boards being
+    // served, searched like Space f f.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("if (leaderC && e.key === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused())"),
+        "Space c b is bound"
+    );
+    assert!(
+        html.contains("if (!modal.classList.contains('active')) openFinder('board');"),
+        "it opens the finder, and never leaves a task window with unsaved edits"
+    );
+    assert!(html.contains("fetch('/api/boards')"), "the rows are the running boards");
+    assert!(html.contains("fuzzyMatch(board.display, q)"), "typing filters like the title finder");
+    assert!(html.contains("<tr><td>Space c b</td><td>Switch board"), "the help overlay names it");
+}
+
+#[test]
+fn an_unlisted_server_still_lists_itself() {
+    let (_root, addr) = start_board("boards");
+    let got = send(addr, "GET", "/api/boards", &[], b"");
+    assert_eq!(got.status, 200);
+    let v = lun::json::from_str(&got.text()).unwrap();
+    let rows = v.as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get("current").unwrap().as_bool(), Some(true));
+    assert_eq!(rows[0].get("address").unwrap().as_str(), Some(addr.to_string().as_str()));
+}

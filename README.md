@@ -58,6 +58,7 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
 - Quick log pop-up: `Space l l` on the web board opens a log box for the selected card (`Enter` or **Log** writes the message to the task's history, `Shift+Enter` adds a new line, the box grows with its text, `Esc` cancels); `Cmd+Shift+L` opens the selected card's first link
 - The web board's Closed column shows only cards updated in the last N days (default 7): the number is typed in the column header and remembered per browser, and a note names how many older closed cards the window hides
 - Telescope-style finder on the web board and in the TUI: `Space f f` fuzzy-finds a card by title (or key), `Space f g` searches inside every card — notes, log history, links, attachment names, labels and branch — and `Enter` opens the match, even when the board filter hides that card
+- Switch boards from the web board: `Space c b` lists every board being served on this machine, filters as you type, and `Enter` goes there
 - Web UI notes render live, Obsidian-style: every line shows rendered, and only the line you click into shows raw markdown (`Enter`/`Shift+Enter` for a new line, `Ctrl+Enter` saves)
 - Web log entries link bare URLs (`http(s)`, `mailto:`, `obsidian:`, `file:`): `http(s)` opens in a new tab, app links hand off to the OS, and code stays literal
 - A card shows its task's newest log message in full — wrapped to the card, never clipped — and a multi-line message keeps its paragraph breaks

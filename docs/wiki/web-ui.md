@@ -42,8 +42,8 @@ lun serve 127.0.0.1:8080         # Local only
 Run one `lun serve` per board, each from inside that board's directory and on
 its own port (for example `~/repos` on `:9120` and `~/personal-board` on
 `:9121`). They share nothing: separate databases, separate processes, so one
-going down never affects the other. See
-[Installation](installation.md#multiple-boards).
+going down never affects the other. `Space c b` switches between the ones that
+are running. See [Installation](installation.md#multiple-boards).
 
 ### Board
 Five columns, left to right — the task statuses:
@@ -245,6 +245,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `g d`: Delete the selected project (opens a confirm dialog; `Esc` cancels)
 - `x`: Archive the selected card (Undo toast for 10 seconds). It no longer closes the task
 - `Space c p`: Copy the selected card's task key (e.g. `T-ne64`) to the clipboard, with a short toast. Space is the leader key, so press Space, `c`, then `p` within 0.8 s. Works on the board, in the list and in the task modal (normal mode, not while a field is being edited)
+- `Space c b`: **Switch board.** Space, `c`, then `b` within 0.8 s opens the finder over every board being served on this machine; type to filter by directory, `↑`/`↓` (or `Ctrl+j`/`Ctrl+k`) move, `Enter` goes there in the same tab, `Esc` closes. The open board is listed last, so with two boards `Space c b`, `Enter` swaps them. It does nothing while the task window is open, because leaving the page would drop unsaved edits
 - `Space l l`: Quick log entry. Space, `l`, then `l` within 0.8 s opens a pop-up naming the selected card with one text box: `Enter` or **Log** adds the message to the task's history (markdown supported), `Shift+Enter` adds a new line, and the box grows with its text (up to 180 px, then it scrolls); `Esc`, **Cancel** or a click outside closes without writing, and a blank box writes nothing. Works from the board and from the task window in normal mode
 
 ## Live updates
@@ -327,7 +328,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v20`; a UI change bumps that name so the previous
+- Names its cache `lun-v21`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

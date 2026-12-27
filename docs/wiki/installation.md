@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - macOS (tested on 12+) or Linux (x86_64 or aarch64, glibc or musl)
-- Rust 1.70+ to compile it (or use `make`)
+- Rust 1.89+ to compile it (or use `make`)
 - On Linux only: a C compiler and the SQLite development package, because lun
   links the system engine instead of shipping one.
 
@@ -100,7 +100,9 @@ cd ~/personal-board && lun serve "$(tailscale ip -4):9121"    # work board stays
 ```
 
 Each board's web page shows its directory next to the logo (`~/repos/`,
-`~/personal-board/`) so the two are easy to tell apart.
+`~/personal-board/`) so the two are easy to tell apart, and `Space c b` switches
+between the boards that are running. There is nothing to configure: each
+`lun serve` lists itself in `~/.local/state/lun/boards/` while it runs.
 
 ## Platforms
 

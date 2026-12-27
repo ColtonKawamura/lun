@@ -61,6 +61,7 @@ lun/
 
 ### Board
 - `GET /api/board` — Which board this server serves: `{"root": "/Users/me/repos", "display": "~/repos/"}` (`display` is `~`-relative under `$HOME`, always with a trailing slash)
+- `GET /api/boards` — Every board being served on this machine, this one last: `[{"root", "display", "address": "127.0.0.1:9121", "host": null, "port": 9121, "current": false}]`. `host` is `null` when the hostname in the address bar reaches that board too
 
 ### Tasks
 - `GET /api/tasks` — List
