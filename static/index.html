@@ -1109,7 +1109,7 @@ body {
   margin-right: 7px;
 }
 
-/* Command palette */
+/* Overlay boxes: project picker, finder, dialogs */
 .palette-overlay {
   position: fixed;
   inset: 0;
@@ -1484,7 +1484,7 @@ body {
 
 <!-- Filter bar -->
 <div class="filter-bar" id="filterBar">
-  <input type="text" id="searchInput" placeholder="Search tasks... (/)">
+  <input type="text" id="searchInput" placeholder="Search tasks... (f)">
   <select id="statusFilter"><option value="">All Statuses</option></select>
   <select id="priorityFilter"><option value="">All Priorities</option></select>
   <select id="scopeFilter"><option value="">All Scopes</option></select>
@@ -1657,14 +1657,6 @@ body {
 <div class="undo-toast" id="undoToast" role="status"><span id="undoToastText"></span><button id="undoToastBtn">Undo</button></div>
 <div class="copy-toast" id="copyToast" role="status"></div>
 
-<!-- Command palette -->
-<div class="palette-overlay" id="paletteOverlay">
-  <div class="palette">
-    <input type="text" id="paletteInput" placeholder="Type a command or search...">
-    <div class="palette-results" id="paletteResults"></div>
-  </div>
-</div>
-
 <!-- Project picker -->
 <div class="palette-overlay" id="projectPickerOverlay">
   <div class="palette">
@@ -1784,13 +1776,13 @@ body {
       <tr><td>a</td><td>New card in column</td></tr>
       <tr><td>x</td><td>Archive task (Undo toast)</td></tr>
       <tr><td>f</td><td>Toggle filters</td></tr>
-      <tr><td>g p</td><td>Cycle projects</td></tr>
+      <tr><td>g p</td><td>Switch project</td></tr>
       <tr><td>g d</td><td>Delete the selected project</td></tr>
       <tr><td>g b</td><td>Board view</td></tr>
       <tr><td>g l</td><td>List view</td></tr>
       <tr><td>gg</td><td>First card</td></tr>
       <tr><td>G</td><td>Last card</td></tr>
-      <tr><td>/</td><td>Command palette</td></tr>
+      <tr><td>/</td><td>Switch project (or All Projects)</td></tr>
       <tr><td>?</td><td>Help (this)</td></tr>
       <tr><td>Esc</td><td>Collapse section · close modal/overlay · clear filters · exit input</td></tr>
     </table>
@@ -1811,7 +1803,7 @@ body {
   <span><kbd>x</kbd> archive</span>
   <span><kbd>space f f/g</kbd> find</span>
   <span><kbd>f</kbd> filter</span>
-  <span><kbd>/</kbd> palette</span>
+  <span><kbd>/</kbd> project</span>
   <span><kbd>?</kbd> help</span>
 </div>
 
@@ -2863,11 +2855,6 @@ function setupEventListeners() {
   // Help overlay
   document.getElementById('helpOverlay').addEventListener('click', e => {
     if (e.target === e.currentTarget) e.currentTarget.classList.remove('active');
-  });
-  
-  // Palette overlay
-  document.getElementById('paletteOverlay').addEventListener('click', e => {
-    if (e.target === e.currentTarget) closePalette();
   });
   
   // Pull to refresh (mobile)
@@ -5247,7 +5234,6 @@ function handleKeyboard(e) {
     // Quick-add form has its own Esc handling (removes the form).
     if (document.activeElement && document.activeElement.closest('.new-card-form')) return;
     const help = document.getElementById('helpOverlay');
-    const palette = document.getElementById('paletteOverlay');
     const filterBar = document.getElementById('filterBar');
     const projectPicker = document.getElementById('projectPickerOverlay');
     if (document.getElementById('deleteTaskOverlay').classList.contains('active')) {
@@ -5260,11 +5246,6 @@ function handleKeyboard(e) {
     }
     if (help.classList.contains('active')) {
       help.classList.remove('active');
-      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      return;
-    }
-    if (palette.classList.contains('active')) {
-      closePalette();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       return;
     }
@@ -5580,11 +5561,11 @@ function handleKeyboard(e) {
     return;
   }
 
-  // Command palette
-  if (e.key === '/') {
-    // Stop the key being typed into the palette input we are about to focus.
+  // Switch project. Not behind an open task window.
+  if (e.key === '/' && !modal.classList.contains('active')) {
+    // Stop the key being typed into the picker input we are about to focus.
     if (!e.metaKey && !e.ctrlKey && !e.altKey) e.preventDefault();
-    openPalette();
+    openProjectPicker();
     return;
   }
 
@@ -6087,18 +6068,6 @@ function applyFiltersFromUrl() {
   }
 }
 
-// Command palette
-function openPalette() {
-  document.getElementById('paletteOverlay').classList.add('active');
-  document.getElementById('paletteInput').value = '';
-  document.getElementById('paletteInput').focus();
-  document.getElementById('paletteResults').innerHTML = '';
-}
-
-function closePalette() {
-  document.getElementById('paletteOverlay').classList.remove('active');
-}
-
 // ── Finder: `Space f f` by title, `Space f g` inside a card ────────────────
 // Telescope-shaped. ff ranks every non-archived card by a fuzzy match on its
 // title (and task key) and filters as you type, client-side. fg asks the
@@ -6546,6 +6515,7 @@ function openProjectPicker() {
   document.getElementById('projectPickerOverlay').classList.add('active');
   const input = document.getElementById('projectPickerInput');
   input.value = '';
+  input.placeholder = 'Type to filter projects...';
   input.focus();
   pickerHighlight = 0;
   pickerNormalMode = false;
@@ -6553,6 +6523,8 @@ function openProjectPicker() {
 }
 function closeProjectPicker() {
   document.getElementById('projectPickerOverlay').classList.remove('active');
+  // A hidden input that keeps focus would swallow the next board key.
+  document.getElementById('projectPickerInput').blur();
 }
 function renderProjectPicker(filter) {
   const results = document.getElementById('projectPickerResults');
@@ -6566,6 +6538,8 @@ function renderProjectPicker(filter) {
     const active = i === pickerHighlight ? 'active' : '';
     return `<div class="palette-item ${active}" data-id="${p.id}" onclick="selectProject('${p.id}')">${escapeHtml(p.name)}</div>`;
   }).join('');
+  const current = results.querySelector('.palette-item.active');
+  if (current) current.scrollIntoView({block: 'nearest'});
 }
 function selectProject(id) {
   const sel = document.getElementById('projectFilter');
@@ -6582,6 +6556,9 @@ document.getElementById('projectPickerInput').addEventListener('input', (e) => {
 document.getElementById('projectPickerInput').addEventListener('keydown', (e) => {
   const items = document.querySelectorAll('#projectPickerResults .palette-item');
   const input = document.getElementById('projectPickerInput');
+  // The picker owns its keys: an Enter that closed it must not reach the
+  // board and open the selected card as well.
+  e.stopPropagation();
 
   if (e.key === 'Escape') {
     e.preventDefault();

@@ -444,6 +444,25 @@ fn copy_chord_is_space_c_p() {
 }
 
 #[test]
+fn slash_opens_the_project_picker() {
+    // Colton's ask: "/" switches projects, with All Projects as a choice.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("if (e.key === '/' && !modal.classList.contains('active')) {"),
+        "/ is bound on the board, not behind the task window"
+    );
+    assert!(
+        html.contains("const allOpt = {id: '', name: 'All Projects'};"),
+        "the picker offers All Projects"
+    );
+    assert!(
+        html.contains("<tr><td>/</td><td>Switch project (or All Projects)</td></tr>"),
+        "the help overlay names it"
+    );
+    assert!(!html.contains("openPalette"), "the empty command palette is gone");
+}
+
+#[test]
 fn closed_column_has_a_days_window() {
     // Colton's ask (T-3256): the Closed column shows only cards updated in
     // the last N days. N is typed in the column header, defaults to 7, and

@@ -241,10 +241,9 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `?`: Toggle help
 - `a`: New card in the selected card's column (Planning when nothing is selected), in the project the picker shows (`Unassigned` on All Projects). The title box opens empty, the `a` is not typed into it, and the box stays put while you type even when an agent writes to the board, because a live refresh does not render under an open title box
 - `f`: Toggle the filter bar. The `f` is not typed into the search box
-- `g p`: Project picker
+- `/` or `g p`: Switch project. The picker lists **All Projects** first, then every project; type to filter, `↑`/`↓` to move, `Enter` to switch, `Esc` twice to close. The `/` is not typed into the box, and it does nothing while the task window is open
 - `g d`: Delete the selected project (opens a confirm dialog; `Esc` cancels)
 - `x`: Archive the selected card (Undo toast for 10 seconds). It no longer closes the task
-- `/`: Command palette. The `/` is not typed into the palette input
 - `Space c p`: Copy the selected card's task key (e.g. `T-ne64`) to the clipboard, with a short toast. Space is the leader key, so press Space, `c`, then `p` within 0.8 s. Works on the board, in the list and in the task modal (normal mode, not while a field is being edited)
 - `Space l l`: Quick log entry. Space, `l`, then `l` within 0.8 s opens a pop-up naming the selected card with one text box: `Enter` or **Log** adds the message to the task's history (markdown supported), `Shift+Enter` adds a new line, and the box grows with its text (up to 180 px, then it scrolls); `Esc`, **Cancel** or a click outside closes without writing, and a blank box writes nothing. Works from the board and from the task window in normal mode
 
@@ -328,7 +327,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v19`; a UI change bumps that name so the previous
+- Names its cache `lun-v20`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
