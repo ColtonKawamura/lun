@@ -525,6 +525,25 @@ fn space_c_b_switches_board() {
 }
 
 #[test]
+fn clicking_the_board_directory_switches_board() {
+    // Colton's ask (2026-12-28): a click on the directory in the header opens
+    // the same picker as Space c b.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("<button type=\"button\" class=\"board-switch\" id=\"boardSwitch\""),
+        "the directory sits in a button"
+    );
+    assert!(
+        html.contains("document.getElementById('boardSwitch').addEventListener('click', openBoardSwitcher);"),
+        "a click opens the switcher"
+    );
+    assert!(
+        html.contains("clearTimeout(leaderTimer);\n    openBoardSwitcher();"),
+        "Space c b opens the same one"
+    );
+}
+
+#[test]
 fn move_log_message_drops_the_task_key_prefix() {
     // Colton's ask (T-sbcr): a card move's automatic log line starts with what
     // changed, not the card's own key. The compose sites in the page and the
@@ -579,7 +598,7 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v23';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v24';"), "the page change bumps the sw cache");
 }
 
 #[test]

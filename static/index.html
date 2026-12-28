@@ -99,6 +99,27 @@ body {
   box-shadow: 0 0 0 4px rgba(124, 92, 255, 0.16);
   flex: none;
 }
+/* The board's directory; a click opens the board switcher (`Space c b`). The
+   button is only the hit area, the chip inside it carries the look. */
+.board-switch {
+  display: flex;
+  min-width: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.board-switch[hidden] { display: none; }
+.board-switch:focus-visible { outline: none; }
+.board-switch:hover .board-dir {
+  color: #d3d5dc;
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.board-switch:focus-visible .board-dir { box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.35); }
+@media (pointer: coarse) {
+  /* thumb-sized without making the header taller */
+  .board-switch { padding: 10px 6px; margin: -10px -6px; }
+}
 .board-dir {
   color: #70747f;
   font-family: var(--mono);
@@ -113,6 +134,7 @@ body {
   text-overflow: ellipsis;
   min-width: 0;
   max-width: min(60vw, 480px);
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 
 /* Live board: green when the event stream is up, amber while it reconnects
@@ -1462,7 +1484,7 @@ body {
 <div class="header">
   <div class="brand">
     <h1>lun</h1>
-    <span class="board-dir" id="boardDir" hidden></span>
+    <button type="button" class="board-switch" id="boardSwitch" aria-haspopup="dialog" hidden><span class="board-dir" id="boardDir"></span></button>
     <span class="live-dot" id="liveDot" hidden title="Live: the board updates itself as agents work"></span>
   </div>
   <div class="header-controls">
@@ -1769,7 +1791,7 @@ body {
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
       <tr><td>Space c p</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
-      <tr><td>Space c b</td><td>Switch board — every board being served on this machine, filters as you type</td></tr>
+      <tr><td>Space c b</td><td>Switch board (or click the directory in the header) — every board being served on this machine, filters as you type</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
@@ -1892,9 +1914,9 @@ async function loadBoardDir() {
     const res = await fetch('/api/board');
     if (!res.ok) return;
     const b = await res.json();
-    const el = document.getElementById('boardDir');
-    el.textContent = b.display;
-    el.title = b.root;
+    document.getElementById('boardDir').textContent = b.display;
+    const el = document.getElementById('boardSwitch');
+    el.title = `${b.root}\nSwitch board (Space c b)`;
     el.hidden = false;
   } catch (e) { /* header label is optional */ }
 }
@@ -2701,6 +2723,9 @@ function setupEventListeners() {
     openLink(a.getAttribute('href'));
   });
 
+
+  // The directory in the header switches boards, like Space c b.
+  document.getElementById('boardSwitch').addEventListener('click', openBoardSwitcher);
 
   // View toggle
   document.getElementById('boardViewBtn').addEventListener('click', () => setView('board'));
@@ -5492,13 +5517,12 @@ function handleKeyboard(e) {
     copySelectedTaskKey();
     return;
   }
-  // <leader>c b switches board. Not from the task window: leaving the page
-  // would drop edits that are not saved yet.
+  // <leader>c b switches board.
   if (leaderC && e.key === 'b' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
     e.preventDefault();
     leaderC = false;
     clearTimeout(leaderTimer);
-    if (!modal.classList.contains('active')) openFinder('board');
+    openBoardSwitcher();
     return;
   }
   if (leader && e.key === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
@@ -6144,6 +6168,13 @@ function openFinder(mode) {
   input.focus();
   if (mode === 'title') loadFinderTasks();
   if (mode === 'board') loadFinderBoards();
+}
+
+// `Space c b`, or a click on the directory in the header. Not from the task
+// window: leaving the page would drop edits that are not saved yet.
+function openBoardSwitcher() {
+  const modal = document.getElementById('modalOverlay');
+  if (!modal.classList.contains('active')) openFinder('board');
 }
 
 async function loadFinderBoards() {

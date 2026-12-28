@@ -100,8 +100,9 @@ cd ~/personal-board && lun serve "$(tailscale ip -4):9121"    # work board stays
 ```
 
 Each board's web page shows its directory next to the logo (`~/repos/`,
-`~/personal-board/`) so the two are easy to tell apart, and `Space c b` switches
-between the boards that are running. There is nothing to configure: each
+`~/personal-board/`) so the two are easy to tell apart, and `Space c b`, or a
+click on that directory, switches between the boards that are running. There is
+nothing to configure: each
 `lun serve` lists itself in `~/.local/state/lun/boards/` while it runs.
 
 ## Platforms
