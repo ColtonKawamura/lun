@@ -1724,7 +1724,7 @@ body {
   </div>
 </div>
 
-<!-- Status-move commit message: asked on every move between columns -->
+<!-- Commit message dialog: asked on every status move and every card-edit save -->
 <div class="palette-overlay" id="commitMsgOverlay">
   <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
     <h3 id="cmTitle">Commit message</h3>
@@ -1764,7 +1764,7 @@ body {
       <tr><td>Ctrl+H / Ctrl+L</td><td>Move card one column left / right (toward planning / closed)</td></tr>
       <tr><td>Space 1 … Space 6</td><td>Move card straight to that column (1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed)</td></tr>
       <tr><td>Space d</td><td>Move card straight to Closed (one Undo step)</td></tr>
-      <tr><td>Enter / Esc</td><td>The commit-message dialog every status move opens: move (blank is fine) / cancel the move</td></tr>
+      <tr><td>Enter / Esc</td><td>The commit-message dialog every status move and card save opens: confirm (blank is fine) / cancel</td></tr>
       <tr><td>u</td><td>Undo the last card move</td></tr>
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
       <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
@@ -2765,8 +2765,8 @@ function setupEventListeners() {
     if (e.target === e.currentTarget) closeFinder();
   });
 
-  // Status-move commit message: Move commits (blank included), Cancel and a
-  // click outside call the move off. Enter/Esc are in handleKeyboard.
+  // Commit message dialog: Move/Save commits (blank included), Cancel and a
+  // click outside call the action off. Enter/Esc are in handleKeyboard.
   document.getElementById('cmOk').addEventListener('click', () => {
     resolveCommitMsg(document.getElementById('commitMsgInput').value);
   });
@@ -3232,17 +3232,18 @@ async function saveModal() {
   };
   const pid = document.getElementById('editProject').value;
   if (pid) updates.project_id = parseInt(pid);
-  // A status changed in this window is a card move like any other: it asks for
-  // the commit message before anything is written, and cancelling the dialog
-  // cancels the whole save so the move and its reason stay together. The log
-  // line names every field this save changes, then the reason.
+  // Any save that changes the card asks for its log message first, in the
+  // same dialog a status move opens, and cancelling the dialog cancels the
+  // whole save. What was typed IS the log line; a blank answer logs the
+  // automatic wording naming every field this save changes
+  // (`update note`, `update title; update priority to high`, ...).
   const task = tasks.find(t => t.task_key === editingTask);
-  if (task && updates.status !== task.status) {
-    const reason = await askCommitMessage(editingTask, updates.status);
-    if (reason === null) return;
-    const text = String(reason || '').trim();
-    const what = changedFieldMessage(task, updates);
-    updates.message = what.join('; ') + (text ? ': ' + text : '');
+  const what = task ? changedFieldMessage(task, updates) : [];
+  if (what.length) {
+    const message = await askEditMessage(editingTask, what);
+    if (message === null) return;
+    const text = String(message || '').trim();
+    updates.message = text || what.join('; ');
   }
 
   await updateTaskOnServer(editingTask, updates);
@@ -5145,9 +5146,9 @@ function handleNewCardForm(e) {
 // Keyboard navigation
 function handleKeyboard(e) {
   const modal = document.getElementById('modalOverlay');
-  // The status-move dialog owns the keyboard while it is open: Enter commits
-  // (an empty message included), Esc cancels the move, every other key types
-  // into its field and reaches nothing behind it.
+  // The commit-message dialog owns the keyboard while it is open: Enter
+  // commits (an empty message included), Esc cancels the action, every other
+  // key types into its field and reaches nothing behind it.
   if (document.getElementById('commitMsgOverlay').classList.contains('active')) {
     // An IME is composing: Enter and Escape belong to the input method.
     if (e.isComposing || e.keyCode === 229) return;
@@ -5825,13 +5826,16 @@ function recordMove(key, from, to) {
   if (moveUndo.length > MOVE_UNDO_LIMIT) moveUndo.shift();
 }
 
-// ── Status moves: the commit message ───────────────────────────────────
+// ── Commit message dialogs ─────────────────────────────────────────────
 // Every move from one column to another — Space h/l, Space d, Space 1..6, a
-// drag, or a status changed in the task window — asks for a commit message
-// first. The message says why the card moved and is appended to the log line
-// the move writes. It may be left blank: the prompt is the requirement, not
-// the text, and a blank move is logged with the plain "update status to
-// <Column>" wording, exactly what the server writes for an unnamed edit.
+// drag, or the Close button — asks for a commit message first. The message
+// says why the card moved and is appended to the log line the move writes.
+// It may be left blank: the prompt is the requirement, not the text, and a
+// blank move is logged with the plain "update status to <Column>" wording,
+// exactly what the server writes for an unnamed edit.
+// A task-window save that changes the card (notes, title, priority, ...)
+// opens the same dialog: there the typed text IS the log line, and blank logs
+// the automatic wording naming the changed fields (`update note`, ...).
 function statusMoveMessage(to, reason) {
   const base = `update status to ${STATUS_LABELS[to] || to}`;
   return reason ? base + ': ' + reason : base;
@@ -5853,26 +5857,49 @@ function changedFieldMessage(task, updates) {
   return what;
 }
 
-// Resolves with the message text (may be ''), or null when the dialog was
-// cancelled and the card must not move.
-function askCommitMessage(key, to) {
-  // One dialog at a time: a second move asking while another dialog is open
+// The one Commit message dialog both prompts share. Resolves with the typed
+// text ('' is allowed and means "use the default") or null when cancelled.
+function openCommitDialog(key, opts) {
+  // One dialog at a time: a second prompt asking while another dialog is open
   // (the drop animation finishing under a key move) cancels the earlier one
-  // instead of silently replacing its resolver and losing that move.
+  // instead of silently replacing its resolver and losing that action.
   if (commitMsgResolve) resolveCommitMsg(null);
   return new Promise(resolve => {
     commitMsgResolve = resolve;
     commitMsgPrevFocus = document.activeElement;
     commitMsgPrevKey = key;
-    const task = tasks.find(t => t.task_key === key);
-    const from = task ? task.status : '';
-    document.getElementById('cmSummary').textContent =
-      `${key}: ${STATUS_LABELS[from] || from || '?'} → ${STATUS_LABELS[to] || to}`;
-    document.getElementById('cmDefault').textContent = statusMoveMessage(to, '');
+    document.getElementById('cmSummary').textContent = opts.summary;
+    document.getElementById('cmDefault').textContent = opts.defaultText;
     const input = document.getElementById('commitMsgInput');
+    input.placeholder = opts.placeholder;
+    document.getElementById('cmOk').textContent = opts.okLabel;
     input.value = '';
     document.getElementById('commitMsgOverlay').classList.add('active');
     input.focus();
+  });
+}
+
+// A status move asks why: the typed reason is appended to the log line the
+// move writes (`update status to Review: <reason>`).
+function askCommitMessage(key, to) {
+  const task = tasks.find(t => t.task_key === key);
+  const from = task ? task.status : '';
+  return openCommitDialog(key, {
+    summary: `${key}: ${STATUS_LABELS[from] || from || '?'} → ${STATUS_LABELS[to] || to}`,
+    defaultText: statusMoveMessage(to, ''),
+    placeholder: 'Why is it moving?',
+    okLabel: 'Move',
+  });
+}
+
+// A card-edit save asks what changed: the typed text IS the log line, and a
+// blank answer logs the automatic wording (`update note`, `update title; ...`).
+function askEditMessage(key, what) {
+  return openCommitDialog(key, {
+    summary: `${key}: ${what.join('; ')}`,
+    defaultText: what.join('; '),
+    placeholder: 'What changed? (optional)',
+    okLabel: 'Save',
   });
 }
 

@@ -77,8 +77,17 @@ Five columns, left to right — the task statuses:
   appended to the log line, so the card's history reads
   `update status to Review: ready for Colton to read the change`;
   a blank answer logs the plain `update status to Review`.
-  Changing the status in the task window and pressing **Save** (or **Close**)
-  asks the same question, and cancelling there saves nothing at all.
+  The **Close** button in the task window opens the same dialog, and
+  cancelling there saves nothing at all.
+- **Saving a card edit asks for its log message.** **Save** (or
+  `Ctrl`/`Cmd`+`Enter`) with any field changed — notes, title, project,
+  status, priority, assignee, scope — opens the same `Commit message` dialog
+  before anything is written, its summary naming the fields that change.
+  What you type is the log line: `updated note to capture new information`.
+  Leave it blank and the log gets the automatic wording (`update note`,
+  `update title; update priority to high`, ...). `Esc`, **Cancel** or a
+  click outside cancels the whole save; a save with nothing changed asks
+  nothing.
 - The filter bar (`f`) filters by project, status, priority, scope and text
 - **Deleting a task (permanent):** open a card and press **Delete task** (red, at the bottom of the task window next to Save, Close and Copy Task ID). A dialog asks you to confirm, then removes the task and its history, links, attachments and PRs for good. `Esc`, **Cancel** or a click outside keeps it. Same as `lun rm task`.
 - **Archiving a task (`x`):** select a card and press `x`. The task leaves the board and an **Undo** toast stays for 10 seconds. After that, restore it with `lun task unarchive <key>` (`lun task ls --all` lists archived tasks). A second archive replaces the toast, so Undo only restores the latest one. (`x` used to mark the task closed; it now archives. Set a task to *closed* from the task window or with `Space d` on the board.)
@@ -158,9 +167,12 @@ raw text never shows on lines you are not touching.
   - Not included: search (`/` `?`), macros, dot-repeat (`.`), named registers,
     marks, ex commands (`:`), blockwise visual (`Ctrl-v`).
 - **Save:** `Ctrl+Enter` / `Cmd+Enter` saves and closes, as before. The **Save**
-  button does the same. To insert a line with a modifier, use `Shift+Enter` or
-  `Ctrl+Shift+Enter`: those never save. `Esc` leaves the text box and keeps the
-  modal open. Closing the modal without saving discards the changes.
+  button does the same. A save with any changed field opens the **Commit
+  message** dialog first (typed text is the log line, blank keeps the
+  automatic wording; cancelling saves nothing). To insert a line with a
+  modifier, use `Shift+Enter` or `Ctrl+Shift+Enter`: those never save. `Esc`
+  leaves the text box and keeps the modal open. Closing the modal without
+  saving discards the changes.
 - **Blocks:** a fenced code block shows its lines in monospace, with the fence
   lines still visible but muted. A `$$ ... $$` block is one unit: click any part of
   the rendered formula to edit the whole block raw. A table row is one unit; header
@@ -220,7 +232,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
 - `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line
-- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). A status changed in the Details section asks for the same commit message the board's moves ask for; cancelling it saves nothing
+- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). Any change opens the **Commit message** dialog first — typed text is the log line, blank keeps the automatic wording — and cancelling it saves nothing
 
 ### Card View
 - `j` / `ArrowDown`: Next card
@@ -328,7 +340,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v22`; a UI change bumps that name so the previous
+- Names its cache `lun-v23`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

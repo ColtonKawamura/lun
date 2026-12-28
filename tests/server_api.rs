@@ -539,13 +539,47 @@ fn move_log_message_drops_the_task_key_prefix() {
         "a blank move logs `update status to <Column>`"
     );
     assert!(
-        html.contains("updates.message = what.join('; ') + (text ? ': ' + text : '');"),
-        "the task-window save logs the changed fields without the key"
+        html.contains("updates.message = text || what.join('; ');"),
+        "the task-window save logs the typed message or the changed fields without the key"
     );
     assert!(
         !html.contains("edit ${key}; update status") && !html.contains("edit ${editingTask}; "),
         "no web message still leads with `edit <key>; `"
     );
+}
+
+#[test]
+fn edit_save_asks_for_its_log_message() {
+    // Colton's ask (T-dc49): saving a card edit asks for the log line — the
+    // text typed IS the message, blank logs the automatic wording, and the
+    // same dialog serves the status move ("Why is it moving?", appended).
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("function openCommitDialog(key, opts) {")
+            && html.contains("function askEditMessage(key, what) {")
+            && html.contains("function askCommitMessage(key, to) {"),
+        "one dialog, two prompts: the status move and the card-edit save"
+    );
+    assert!(
+        html.contains("const what = task ? changedFieldMessage(task, updates) : [];")
+            && html.contains("if (what.length) {")
+            && html.contains("const message = await askEditMessage(editingTask, what);")
+            && html.contains("if (message === null) return;"),
+        "a task-window save that changes any field asks first; cancel saves nothing"
+    );
+    assert!(
+        html.contains("updates.message = text || what.join('; ');"),
+        "typed text is the log line; blank falls back to the automatic wording"
+    );
+    assert!(
+        html.contains("placeholder: 'What changed? (optional)',")
+            && html.contains("okLabel: 'Save',")
+            && html.contains("placeholder: 'Why is it moving?',")
+            && html.contains("okLabel: 'Move',"),
+        "each prompt keeps its own placeholder and button label"
+    );
+    let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
+    assert!(sw.contains("const CACHE = 'lun-v23';"), "the page change bumps the sw cache");
 }
 
 #[test]
