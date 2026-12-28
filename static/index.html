@@ -3242,7 +3242,7 @@ async function saveModal() {
     if (reason === null) return;
     const text = String(reason || '').trim();
     const what = changedFieldMessage(task, updates);
-    updates.message = `edit ${editingTask}; ${what.join('; ')}` + (text ? ': ' + text : '');
+    updates.message = what.join('; ') + (text ? ': ' + text : '');
   }
 
   await updateTaskOnServer(editingTask, updates);
@@ -5832,8 +5832,8 @@ function recordMove(key, from, to) {
 // the move writes. It may be left blank: the prompt is the requirement, not
 // the text, and a blank move is logged with the plain "update status to
 // <Column>" wording, exactly what the server writes for an unnamed edit.
-function statusMoveMessage(key, to, reason) {
-  const base = `edit ${key}; update status to ${STATUS_LABELS[to] || to}`;
+function statusMoveMessage(to, reason) {
+  const base = `update status to ${STATUS_LABELS[to] || to}`;
   return reason ? base + ': ' + reason : base;
 }
 
@@ -5868,7 +5868,7 @@ function askCommitMessage(key, to) {
     const from = task ? task.status : '';
     document.getElementById('cmSummary').textContent =
       `${key}: ${STATUS_LABELS[from] || from || '?'} → ${STATUS_LABELS[to] || to}`;
-    document.getElementById('cmDefault').textContent = statusMoveMessage(key, to, '');
+    document.getElementById('cmDefault').textContent = statusMoveMessage(to, '');
     const input = document.getElementById('commitMsgInput');
     input.value = '';
     document.getElementById('commitMsgOverlay').classList.add('active');
@@ -5903,7 +5903,7 @@ async function statusUpdateWithMessage(key, to) {
   if (reason === null) return null;
   const text = String(reason || '').trim();
   const body = { status: to };
-  if (text) body.message = statusMoveMessage(key, to, text);
+  if (text) body.message = statusMoveMessage(to, text);
   return body;
 }
 

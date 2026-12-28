@@ -1,7 +1,7 @@
 //! Schema v11 tests: every log entry carries a git-style hash chained to the
 //! previous entry of the same entity, each note diff points at the log entry
 //! that recorded it (so a hash recovers the old notes), and edits that give no
-//! message log what they changed (`edit T-001; update note`).
+//! message log what they changed (`update note`).
 
 use lun::{Lun, TaskSpec, TaskUpdateSpec};
 use std::collections::HashSet;
@@ -179,7 +179,7 @@ fn default_messages_say_what_changed() {
         },
     )
     .unwrap();
-    assert_eq!(last_message(&lun, task.id), format!("edit {key}; update note"));
+    assert_eq!(last_message(&lun, task.id), "update note");
 
     lun.update_task(
         task.id,
@@ -189,7 +189,7 @@ fn default_messages_say_what_changed() {
         },
     )
     .unwrap();
-    assert_eq!(last_message(&lun, task.id), format!("edit {key}; update status to Review"));
+    assert_eq!(last_message(&lun, task.id), "update status to Review");
 
     lun.update_task(
         task.id,
@@ -203,12 +203,12 @@ fn default_messages_say_what_changed() {
     .unwrap();
     assert_eq!(
         last_message(&lun, task.id),
-        format!("edit {key}; update status to Waiting-On; update priority to high; update note")
+        "update status to Waiting-On; update priority to high; update note"
     );
 
     // set_notes (TUI / --notes path) words it the same way.
     lun.set_notes(task.id, "third", None, None).unwrap();
-    assert_eq!(last_message(&lun, task.id), format!("edit {key}; update note"));
+    assert_eq!(last_message(&lun, task.id), "update note");
 
     // An explicit message always wins.
     lun.set_notes(task.id, "fourth", Some("did: rewrote it"), None).unwrap();
@@ -222,11 +222,11 @@ fn default_messages_say_what_changed() {
     };
     assert_eq!(
         Lun::default_edit_message(&current, &spec),
-        format!("edit {key}; update status to Closed")
+        "update status to Closed"
     );
     assert_eq!(
         Lun::default_edit_message(&current, &TaskUpdateSpec::default()),
-        format!("edit {key}")
+        "update"
     );
     let _ = std::fs::remove_dir_all(&root);
 }

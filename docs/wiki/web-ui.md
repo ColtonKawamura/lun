@@ -75,8 +75,8 @@ Five columns, left to right — the task statuses:
   blank — the prompt is required, the text is not. `Esc`, **Cancel** or a click
   outside calls the move off and the card stays where it was. The reason is
   appended to the log line, so the card's history reads
-  `edit T-xxxx; update status to Review: ready for Colton to read the change`;
-  a blank answer logs the plain `edit T-xxxx; update status to Review`.
+  `update status to Review: ready for Colton to read the change`;
+  a blank answer logs the plain `update status to Review`.
   Changing the status in the task window and pressing **Save** (or **Close**)
   asks the same question, and cancelling there saves nothing at all.
 - The filter bar (`f`) filters by project, status, priority, scope and text
@@ -328,7 +328,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v21`; a UI change bumps that name so the previous
+- Names its cache `lun-v22`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

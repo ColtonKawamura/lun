@@ -525,6 +525,30 @@ fn space_c_b_switches_board() {
 }
 
 #[test]
+fn move_log_message_drops_the_task_key_prefix() {
+    // Colton's ask (T-sbcr): a card move's automatic log line starts with what
+    // changed, not the card's own key. The compose sites in the page and the
+    // server fallback must agree.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("function statusMoveMessage(to, reason) {"),
+        "the move message is composed from the new column alone"
+    );
+    assert!(
+        html.contains("const base = `update status to ${STATUS_LABELS[to] || to}`;"),
+        "a blank move logs `update status to <Column>`"
+    );
+    assert!(
+        html.contains("updates.message = what.join('; ') + (text ? ': ' + text : '');"),
+        "the task-window save logs the changed fields without the key"
+    );
+    assert!(
+        !html.contains("edit ${key}; update status") && !html.contains("edit ${editingTask}; "),
+        "no web message still leads with `edit <key>; `"
+    );
+}
+
+#[test]
 fn an_unlisted_server_still_lists_itself() {
     let (_root, addr) = start_board("boards");
     let got = send(addr, "GET", "/api/boards", &[], b"");

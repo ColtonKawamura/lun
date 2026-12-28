@@ -55,7 +55,7 @@ CREATE TABLE logs (
 `hash` works like a git commit hash. It covers the entry's fields plus the hash of the
 previous entry of the same project/task (the first entry chains to 64 zeros), so no two
 entries share one, even with the same message in the same second. The first 7 characters
-are shown after every commit message: `edit T-013; update note (a1b2c3d)`. Look one up with
+are shown after every commit message: `update note (a1b2c3d)`. Look one up with
 `lun log a1b2c3d`.
 
 ### attachments

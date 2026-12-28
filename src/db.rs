@@ -2219,7 +2219,7 @@ impl Lun {
         let changes = format!("notes: {} -> {}", describe(&old_notes), describe(notes));
         let message = message
             .map(|m| m.to_string())
-            .unwrap_or_else(|| format!("edit {}; update note", task.task_key));
+            .unwrap_or_else(|| "update note".to_string());
         let log_id = self.log(
             "task",
             task_id,
@@ -2235,8 +2235,9 @@ impl Lun {
     }
 
     /// Default commit message for an edit that names no message, derived from
-    /// the fields the edit actually changes: `edit T-013; update note`,
-    /// `edit T-013; update status to Review`, several joined with `; `.
+    /// the fields the edit actually changes: `update note`,
+    /// `update status to Review`, several joined with `; `, and `update`
+    /// when nothing changed.
     /// `lun task edit` uses this for its prompt default; `update_task` falls
     /// back to the same wording (web UI, TUI, API).
     pub fn default_edit_message(task: &Task, spec: &TaskUpdateSpec) -> String {
@@ -2284,9 +2285,9 @@ impl Lun {
             what.push("update note".into());
         }
         if what.is_empty() {
-            format!("edit {}", task.task_key)
+            "update".to_string()
         } else {
-            format!("edit {}; {}", task.task_key, what.join("; "))
+            what.join("; ")
         }
     }
 
@@ -2447,11 +2448,11 @@ impl Lun {
                 task_id
             ],
         )?;
-        // No caller message: say what changed, e.g. `edit T-013; update note`
-        // or `edit T-013; update status to Review`.
+        // No caller message: say what changed, e.g. `update note`
+        // or `update status to Review`.
         let message = spec.message.unwrap_or_else(|| {
             let what: Vec<String> = changes.iter().map(|c| Self::change_summary(c)).collect();
-            format!("edit {}; {}", task.task_key, what.join("; "))
+            what.join("; ")
         });
         let log_id = self.log(
             "task",
