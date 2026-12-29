@@ -472,7 +472,7 @@ Sources: `README.md`, the `docs/` files, code comments and headers, and commit m
 
 ## `Cmd+Shift+L` on a History entry opens the linked card
 
-89. **With a History entry highlighted in the task window, `Cmd+Shift+L` opens the card its first `#T-xxxx` names.** It is the chord that already opens a link (#74), and it reaches the same `jumpToCard` as a click on the reference. An entry that names no card does nothing.
+89. **With a History entry highlighted in the task window, `Cmd+Shift+L` opens the first card the entry links.** It is the chord that already opens a link (#74), and it reaches the same `jumpToCard` as a click on the reference. A `#T-xxxx` that names no card is plain text (#85) and is skipped; an entry that links no card does nothing.
     - Why: Colton, 2026-12-29: "make so that when I highlight the lun log entry when I do command+shift+l it opens the linked card".
     - Rejected: a picker for entries that name several cards, and falling back to a web URL in the entry (neither was asked for).
     - Source: `static/index.html` (`handleKeyboard` Cmd+Shift+L branch, `openCurrentLogCard`), `static/sw.js` cache `lun-v27`; `tests/server_api.rs` `history_entries_are_keyboard_stops_and_e_edits_one`; `SPEC.md` R33.

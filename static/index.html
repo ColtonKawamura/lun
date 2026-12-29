@@ -3191,7 +3191,8 @@ function openCurrentLink() {
   if (/^https?:/i.test(a.href)) window.open(a.href, '_blank', 'noopener');
   else window.location.href = a.href;
 }
-// The card named by the first `#T-xxxx` in the highlighted History entry.
+// Opens the first card the highlighted History entry links. A `#T-xxxx` that
+// names no card is plain text, so it is skipped.
 function openCurrentLogCard() {
   const ref = logEntries()[logIndex]?.querySelector('a.card-ref');
   if (ref) jumpToCard(ref.dataset.cardRef);
