@@ -210,6 +210,11 @@ raw text never shows on lines you are not touching.
   become clickable links: `http(s)` opens in a new tab and app schemes hand
   off to the OS. Code spans and blocks stay literal
 - Math equations render via KaTeX
+- `e` on a highlighted entry opens the quick-log box pre-filled with its
+  markdown: `Enter` or **Save** writes it, `Shift+Enter` adds a line, `Esc`
+  cancels. The entry keeps its hash, time and place, is marked *edited*, and
+  `lun log <hash>` shows the first wording. There is no edit control for
+  touch or mouse
 
 ## Keyboard Navigation
 
@@ -228,6 +233,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
   instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
+- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section))
 - The task window scrolls so the highlighted field or section stays in view as `j` / `k` moves through it (a section taller than the window shows its top edge); `zt` / `zz` / `zb` scroll the selection to the top, centre or bottom of the body
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers

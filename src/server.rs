@@ -236,6 +236,7 @@ fn build_router() -> Router<Handler> {
         ("/api/tasks/{key}/unarchive", "POST", unarchive_task as Handler),
         ("/api/tasks/{key}/logs", "GET", task_logs as Handler),
         ("/api/tasks/{key}/logs", "POST", add_task_log as Handler),
+        ("/api/tasks/{key}/logs/{hash}", "POST", amend_task_log as Handler),
         ("/api/tasks/{key}/diffs", "GET", task_diffs as Handler),
         ("/api/projects/{key}/logs", "GET", project_logs as Handler),
         ("/api/projects/{key}/logs", "POST", add_project_log as Handler),
@@ -1137,6 +1138,45 @@ fn add_task_log(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply {
     };
     announce(st, "task", Some(&task.task_key), "log");
     json_value(201, obj(vec![("id", int(id))]))
+}
+
+/// Reword one entry of this task's history (`e` on the web board). The same
+/// rules as `lun log <hash> --amend`: see `Lun::amend_log`.
+fn amend_task_log(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply {
+    let key = match key_param(p) {
+        Ok(k) => k,
+        Err(r) => return r,
+    };
+    let body = match json_body(ex, &LOG_MESSAGE) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let lun = lock(st);
+    let task = match lun.task_by_key(&key) {
+        Ok(t) => t,
+        Err(e) => return api_err(404, &e.to_string()),
+    };
+    // Only an entry of the task named in the path: a hash from another card
+    // is not found here.
+    let entry = match lun.log_by_hash(raw_param(p, "hash")) {
+        Ok(e) if e.entity_type == "task" && e.entity_id == task.id => e,
+        Ok(_) => return api_err(404, "log entry not on this task"),
+        Err(e) if e.kind() == "db" => return api_err(500, &e.to_string()),
+        Err(e) => return api_err(404, &e.to_string()),
+    };
+    let message = str_or_empty(&body, "message");
+    if message.trim().is_empty() {
+        return api_err(400, "message is empty");
+    }
+    match lun.amend_log(&entry.hash, &message, Some("web")) {
+        Ok((_, changed)) => {
+            if changed {
+                announce(st, "task", Some(&task.task_key), "log");
+            }
+            json_value(200, obj(vec![("changed", Value::Bool(changed))]))
+        }
+        Err(e) => api_err(500, &e.to_string()),
+    }
 }
 
 fn task_diffs(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {

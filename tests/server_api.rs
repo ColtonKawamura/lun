@@ -219,6 +219,72 @@ fn log_messages_keep_line_breaks_and_render_markdown() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The value of the first `"<field>":"..."` in a JSON reply.
+fn first_string(json: &str, field: &str) -> String {
+    let lead = format!("\"{field}\":\"");
+    let start = json.find(&lead).unwrap_or_else(|| panic!("no {field} in {json}")) + lead.len();
+    json[start..].chars().take_while(|c| *c != '"').collect()
+}
+
+#[test]
+fn a_log_entry_can_be_reworded_from_the_board() {
+    let (root, addr) = start_board("amend-log");
+    let new_card = |title: &str| {
+        let created = json_post(addr, "/api/tasks", &format!("{{\"title\":\"{title}\"}}"));
+        assert_eq!(created.status, 201);
+        first_string(&created.text(), "task_key")
+    };
+    let (key, other) = (new_card("mine"), new_card("theirs"));
+    let logs = format!("/api/tasks/{key}/logs");
+    assert_eq!(json_post(addr, &logs, "{\"message\":\"fixd it\"}").status, 201);
+    // Newest first, so the first hash is the entry just written.
+    let hash = first_string(&send(addr, "GET", &logs, &[], b"").text(), "hash");
+    let entry = format!("{logs}/{hash}");
+
+    let saved = json_post(addr, &entry, "{\"message\":\"fixed **it**\"}");
+    assert_eq!((saved.status, saved.text().as_str()), (200, "{\"changed\":true}"));
+    let json = send(addr, "GET", &logs, &[], b"").text();
+    assert!(json.contains("\"message\":\"fixed **it**\""), "{json}");
+    assert!(json.contains("\"original\":\"fixd it\""), "{json}");
+    assert!(json.contains("<strong>it</strong>"), "rendered from the new text: {json}");
+    assert!(!json.contains("AMEND"), "{json}");
+    assert_eq!(first_string(&json, "hash"), hash, "the entry keeps its hash");
+    let card = send(addr, "GET", "/api/tasks/commits", &[], b"").text();
+    assert!(card.contains("fixed **it**"), "{card}");
+
+    let same = json_post(addr, &entry, "{\"message\":\"fixed **it**\"}");
+    assert_eq!((same.status, same.text().as_str()), (200, "{\"changed\":false}"));
+    assert_eq!(json_post(addr, &entry, "{\"message\":\"  \"}").status, 400);
+    assert_eq!(json_post(addr, &format!("{logs}/deadbeef"), "{\"message\":\"x\"}").status, 404);
+    // Another card's path cannot reach this entry.
+    let across = format!("/api/tasks/{other}/logs/{hash}");
+    assert_eq!(json_post(addr, &across, "{\"message\":\"x\"}").status, 404);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn history_entries_are_keyboard_stops_and_e_edits_one() {
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(
+        html.contains("'attachmentsSection', 'logsSection', 'prsSection'];"),
+        "History is a j/k stop, in page order"
+    );
+    assert!(
+        html.contains("if (onLogs && logIndex < nLogs - 1) { logIndex++;")
+            && html.contains("if (onLogs && logIndex > 0) { logIndex--;"),
+        "j and k walk the entries"
+    );
+    assert!(
+        html.contains("(e.key === 'e' || e.key === 'Enter')") && html.contains("if (e.key === 'e') openLogEdit();"),
+        "e edits the entry; Enter stays in the window"
+    );
+    assert!(
+        html.contains("hash ? `/api/tasks/${key}/logs/${hash}` : `/api/tasks/${key}/logs`"),
+        "the box saves an edit to the entry and a new line to the log"
+    );
+    assert!(html.contains("<tr><td>e</td><td>Task window: edit the highlighted History entry"), "help names e");
+}
+
 #[test]
 fn log_bare_urls_render_as_links() {
     let (root, addr) = start_board("log-links");
@@ -402,7 +468,7 @@ fn quick_log_box_takes_newlines_and_grows() {
     assert!(html.contains("function growQuickLogInput()"));
     assert!(html.contains("document.getElementById('quickLogInput').addEventListener('input', growQuickLogInput);"));
     assert!(html.contains("input.style.height = Math.min(input.scrollHeight, 180) + 'px';"));
-    let open = html.find("function openQuickLog()").expect("openQuickLog");
+    let open = html.find("function openQuickLog(entry)").expect("openQuickLog");
     let open_body = &html[open..open + html[open..].find("\n}").unwrap()];
     assert!(open_body.contains("growQuickLogInput();"), "opening resets the box to fit its (empty) text");
     // The stylesheet sizes the textarea itself, caps it at 180px and scrolls
@@ -598,7 +664,7 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v24';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v25';"), "the page change bumps the sw cache");
 }
 
 #[test]

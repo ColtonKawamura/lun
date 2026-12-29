@@ -10,6 +10,8 @@
 //! - `lun task <key|title>` — task fields, labels, timestamps, attachments,
 //!   links, log history.
 //! - `lun log <project|task>` — commit-style history.
+//! - `lun log <hash> --amend -m "<text>"` — reword one entry; its first
+//!   wording stays on record.
 //! - `lun grep "<text>"` — substring search across projects, tasks, and commits.
 //!
 //! Phase 4 adds Mac linking & attachments:
@@ -178,6 +180,7 @@ fn completion_flags(tokens: &[String]) -> Vec<String> {
             None => {}
         },
         "open-uri" => extend_unique(&mut out, ["--on"]),
+        "log" => extend_unique(&mut out, ["--amend"]),
         "pr" if tokens.get(1).map(String::as_str) == Some("new") => {
             extend_unique(&mut out, ["--from", "--to"]);
         }
@@ -483,6 +486,7 @@ Usage:
   lun log -N | HEAD~N [--oneline]   N newest entries / the Nth-newest entry across everything
   lun log <hash> [--old-notes]   One entry by the (a1b2c3d) after its message; shows the notes diff it recorded, or with --old-notes just the notes as they were before it
   lun log <project|task> -m \"<message>\"   Write a commit-style entry (line breaks kept; repeat -m for paragraphs)
+  lun log <hash> --amend -m \"<message>\"   Reword one entry (same hash and time; the first wording stays on record)
   lun grep \"<text>\"         Search project/task fields and commit text
   lun attach <task|project> <key|title> /path/to/file   Attach a file
   lun attach ls <task|project> <key|title>   List attachments
@@ -731,9 +735,11 @@ pub fn short_hash(hash: &str) -> Option<&str> {
 
 /// ` (a1b2c3d)`: appended to a log entry's commit message in every log view,
 /// so any line can be handed to `lun log <hash>`. Empty when there is no hash.
+/// An amended entry reads ` (a1b2c3d, edited)`.
 pub fn hash_tag(entry: &LogEntry) -> String {
+    let edited = if entry.original.is_some() { ", edited" } else { "" };
     match short_hash(&entry.hash) {
-        Some(h) => format!(" ({h})"),
+        Some(h) => format!(" ({h}{edited})"),
         None => String::new(),
     }
 }
@@ -1563,6 +1569,19 @@ pub fn log_command(app: &App, args: &[String]) -> Result<String> {
         ));
     }
 
+    // `--amend` rewords the entry named by its hash. It has its own small
+    // parser, so the read and write flags below never see it. A message that
+    // is literally `--amend` follows `-m` and is left alone.
+    if let Some(at) = args
+        .iter()
+        .enumerate()
+        .position(|(i, a)| a == "--amend" && (i == 0 || args[i - 1] != "-m"))
+    {
+        let mut rest = args.to_vec();
+        rest.remove(at);
+        return log_amend(app, &rest);
+    }
+
     let mut oneline = false;
     let mut old_notes = false;
     let mut positional: Vec<&String> = Vec::new();
@@ -1714,6 +1733,12 @@ fn log_show_entry(app: &App, entry: &LogEntry, old_notes: bool) -> Result<String
         out.push_str(&line);
         out.push('\n');
     }
+    if let Some(original) = &entry.original {
+        out.push_str("\n    As first written:\n");
+        for line in original.lines() {
+            out.push_str(&format!("      {line}\n"));
+        }
+    }
     if let Some(d) = diff {
         out.push_str("\n    Notes diff (before -> after):\n");
         for line in d.diff.lines() {
@@ -1789,7 +1814,15 @@ fn log_write(app: &App, entity: &str, message: &str) -> Result<String> {
         "{}",
     )?;
 
-    let mut out = format!("Log #{} committed to {}:", log_id, key);
+    Ok(echo_message(
+        format!("Log #{} committed to {}:", log_id, key),
+        &message,
+    ))
+}
+
+/// `head`, then the message: its first line after a space, the rest indented.
+fn echo_message(head: String, message: &str) -> String {
+    let mut out = head;
     for (i, line) in message.split('\n').enumerate() {
         let line = line.trim_end();
         if i == 0 {
@@ -1805,7 +1838,37 @@ fn log_write(app: &App, entity: &str, message: &str) -> Result<String> {
             out.push_str(line);
         }
     }
-    Ok(out)
+    out
+}
+
+/// `lun log <hash> --amend -m "<new text>"`: reword one entry. It keeps its
+/// place, time and hash; the first wording stays on record and `lun log <hash>`
+/// shows it. Repeat `-m` for paragraphs, like a write.
+fn log_amend(app: &App, args: &[String]) -> Result<String> {
+    let usage = || DbError::new("usage", "expected: lun log <hash> --amend -m \"new text\"");
+    let mut hash: Option<&str> = None;
+    let mut messages: Vec<&str> = Vec::new();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if arg == "-m" {
+            messages.push(rest.next().ok_or_else(usage)?);
+        } else if hash.is_none() && !arg.starts_with('-') {
+            hash = Some(arg);
+        } else {
+            return Err(usage());
+        }
+    }
+    let Some(hash) = hash else { return Err(usage()) };
+    if messages.is_empty() {
+        return Err(usage());
+    }
+    let (entry, changed) = app.lun.amend_log(hash, &messages.join("\n\n"), Some("me"))?;
+    let key = app.lun.entity_key(&entry.entity_type, entry.entity_id)?;
+    let short = short_hash(&entry.hash).unwrap_or("");
+    if !changed {
+        return Ok(format!("Log {short} on {key} already reads that way; nothing written."));
+    }
+    Ok(echo_message(format!("Log {short} on {key} now reads:"), &entry.message))
 }
 
 /// `lun log <project|task>` — commit-style history, newest first.

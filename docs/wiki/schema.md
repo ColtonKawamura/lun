@@ -148,6 +148,7 @@ Input aliases (CLI, API, TUI): `todo` → `planning`, `doing`/`in-progress`/
 - `ARCHIVE`
 - `UNARCHIVE`
 - `DELETE`
+- `AMEND`: rewords an earlier entry; `details` is `{"amends":"<that entry's hash>"}`. No migration: readers hide these rows and show the newest wording in the original's place
 
 ### Log Users
 - `cli`

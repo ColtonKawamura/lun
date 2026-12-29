@@ -67,6 +67,40 @@ pub fn normalize_log_message(message: &str) -> String {
         .to_string()
 }
 
+/// The action of a row that rewords an earlier one (`lun log <hash> --amend`).
+/// A log row is never rewritten: the new text is a row of its own whose
+/// `details` name the original's hash, so that hash and the chain stay valid.
+/// Readers hide these rows and show the newest wording in the original's place.
+const AMEND_ACTION: &str = "AMEND";
+
+/// The `details` of an `AMEND` row. `latest_amend!` matches this text in SQL.
+fn amend_details(hash: &str) -> String {
+    format!("{{\"amends\":\"{hash}\"}}")
+}
+
+/// SQL: the id of the newest `AMEND` row of the log entry `l`, or NULL. An
+/// edit is always written after its entry, so only later rows are searched.
+macro_rules! latest_amend {
+    () => {
+        "(SELECT MAX(a.id) FROM logs a
+           WHERE a.entity_type = l.entity_type AND a.entity_id = l.entity_id AND a.id > l.id
+             AND a.action = 'AMEND' AND a.details = '{\"amends\":\"' || l.hash || '\"}')"
+    };
+}
+
+/// Every log read starts here: entries as they now read (the message is the
+/// newest wording, the last column the first one when they differ), without
+/// the `AMEND` rows. Callers add `AND ...` and `ORDER BY ...`.
+const LOG_SELECT: &str = concat!(
+    "SELECT l.id, l.entity_type, l.entity_id, l.timestamp, l.user, l.action,
+            COALESCE(m.message, l.message), l.details, l.hash,
+            CASE WHEN m.message <> l.message THEN l.message END
+       FROM logs l
+       LEFT JOIN logs m ON m.id = ",
+    latest_amend!(),
+    " WHERE l.action <> 'AMEND'"
+);
+
 /// Human-readable list for error messages: "planning, review, ... or closed".
 pub fn task_status_list() -> String {
     let (last, rest) = TASK_STATUSES.split_last().expect("non-empty");
@@ -249,14 +283,18 @@ pub struct LogEntry {
     pub timestamp: String,
     pub user: String,
     pub action: String,
+    /// The newest wording: an amended entry reads as its latest edit.
     pub message: String,
     /// JSON object with field changes/notes (small, by design).
     pub details: String,
     /// SHA-256 hash (64-char hex) — like a git commit hash for the entry.
+    /// Covers the first wording, so it never changes.
     pub hash: String,
+    /// The first wording, when an edit changed it.
+    pub original: Option<String>,
 }
 
-crate::impl_to_json!(LogEntry { id, entity_type, entity_id, timestamp, user, action, message, details, hash });
+crate::impl_to_json!(LogEntry { id, entity_type, entity_id, timestamp, user, action, message, details, hash, original });
 
 /// Result of `delete_task`.
 #[derive(Debug, Clone)]
@@ -1314,10 +1352,9 @@ impl Lun {
                 format!("'{prefix}' is not a log hash (need 4+ hex characters)"),
             ));
         }
-        let mut stmt = self.conn.prepare(
-            "SELECT id, entity_type, entity_id, timestamp, user, action, message, details, hash
-             FROM logs WHERE hash LIKE ?1 ORDER BY id ASC LIMIT 2",
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare(&format!("{LOG_SELECT} AND l.hash LIKE ?1 ORDER BY l.id ASC LIMIT 2"))?;
         let mut found = stmt
             .query_map([format!("{prefix}%")], Self::log_from_row)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -1332,6 +1369,35 @@ impl Lun {
                 format!("hash prefix '{prefix}' matches more than one log entry; use more characters"),
             )),
         }
+    }
+
+    /// Reword the entry named by `hash` (or a 4+ character prefix of it):
+    /// `lun log <hash> --amend`, and `e` on the web board. Returns the entry
+    /// as it now reads and whether anything was written; the text it already
+    /// has writes nothing.
+    pub fn amend_log(
+        &self,
+        hash: &str,
+        message: &str,
+        user: Option<&str>,
+    ) -> Result<(LogEntry, bool)> {
+        let entry = self.log_by_hash(hash)?;
+        let message = normalize_log_message(message);
+        if message.trim().is_empty() {
+            return Err(DbError::new("usage", "the new log message is empty"));
+        }
+        if message == entry.message {
+            return Ok((entry, false));
+        }
+        self.log(
+            &entry.entity_type,
+            entry.entity_id,
+            AMEND_ACTION,
+            &message,
+            &amend_details(&entry.hash),
+            user,
+        )?;
+        Ok((self.log_by_hash(&entry.hash)?, true))
     }
 
     pub fn now() -> String {
@@ -1637,7 +1703,8 @@ impl Lun {
         let links = count("SELECT COUNT(*) FROM links WHERE task_id = ?1")?;
         let prs = count("SELECT COUNT(*) FROM prs WHERE task_id = ?1")?;
         let log_entries = count(
-            "SELECT COUNT(*) FROM logs WHERE entity_type = 'task' AND entity_id = ?1",
+            "SELECT COUNT(*) FROM logs WHERE entity_type = 'task' AND entity_id = ?1
+             AND action <> 'AMEND'",
         )?;
 
         self.conn.execute("DELETE FROM attachments WHERE task_id = ?1", [task_id])?;
@@ -2638,10 +2705,9 @@ impl Lun {
 
     /// All log entries for one entity, newest first.
     pub fn logs_for(&self, entity_type: &str, entity_id: i64) -> Result<Vec<LogEntry>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, entity_type, entity_id, timestamp, user, action, message, details, hash
-             FROM logs WHERE entity_type = ?1 AND entity_id = ?2 ORDER BY id DESC",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "{LOG_SELECT} AND l.entity_type = ?1 AND l.entity_id = ?2 ORDER BY l.id DESC"
+        ))?;
         let rows = stmt
             .query_map(params![entity_type, entity_id], Self::log_from_row)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -2651,11 +2717,9 @@ impl Lun {
     /// The newest log entry of one task, or `None`. `task_logs` reads the
     /// whole history; the board's card preview only ever needs the last line.
     pub fn last_task_log(&self, task_id: i64) -> Result<Option<LogEntry>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, entity_type, entity_id, timestamp, user, action, message, details, hash
-             FROM logs WHERE entity_type = 'task' AND entity_id = ?1
-             ORDER BY id DESC LIMIT 1",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "{LOG_SELECT} AND l.entity_type = 'task' AND l.entity_id = ?1 ORDER BY l.id DESC LIMIT 1"
+        ))?;
         let mut rows = stmt.query_map([task_id], Self::log_from_row)?;
         match rows.next() {
             Some(row) => Ok(Some(row?)),
@@ -2666,13 +2730,16 @@ impl Lun {
     /// Newest log message per task key, in one query, for the board's card
     /// previews — one statement instead of one request per card.
     pub fn last_commit_messages(&self) -> Result<Vec<(String, String)>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT t.task_key, l.message
+        let mut stmt = self.conn.prepare(concat!(
+            "SELECT t.task_key, COALESCE(m.message, l.message)
                FROM tasks t
                JOIN logs l ON l.id = (SELECT MAX(id) FROM logs
-                                       WHERE entity_type = 'task' AND entity_id = t.id)
-              ORDER BY t.id",
-        )?;
+                                       WHERE entity_type = 'task' AND entity_id = t.id
+                                         AND action <> 'AMEND')
+               LEFT JOIN logs m ON m.id = ",
+            latest_amend!(),
+            " ORDER BY t.id"
+        ))?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -2681,14 +2748,11 @@ impl Lun {
 
     /// Log entries for every task in a project. Newest first.
     pub fn logs_for_project(&self, project_id: i64) -> Result<Vec<LogEntry>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT l.id, l.entity_type, l.entity_id, l.timestamp, l.user, l.action,
-                    l.message, l.details, l.hash
-             FROM logs l
-             JOIN tasks t ON t.id = l.entity_id AND l.entity_type = 'task'
-             WHERE t.project_id = ?1
-             ORDER BY l.id DESC",
-        )?;
+        let mut stmt = self.conn.prepare(&format!(
+            "{LOG_SELECT} AND l.entity_type = 'task'
+             AND l.entity_id IN (SELECT id FROM tasks WHERE project_id = ?1)
+             ORDER BY l.id DESC"
+        ))?;
         let rows = stmt
             .query_map([project_id], Self::log_from_row)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -2706,15 +2770,13 @@ impl Lun {
             message: r.get(6)?,
             details: r.get(7)?,
             hash: r.get(8)?,
+            original: r.get(9)?,
         })
     }
 
     /// All log entries across all entities, newest first.
     pub fn list_all_logs(&self) -> Result<Vec<LogEntry>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, entity_type, entity_id, timestamp, user, action, message, details, hash
-             FROM logs ORDER BY id DESC",
-        )?;
+        let mut stmt = self.conn.prepare(&format!("{LOG_SELECT} ORDER BY l.id DESC"))?;
         let rows = stmt
             .query_map([], Self::log_from_row)?
             .collect::<std::result::Result<Vec<_>, _>>()?;

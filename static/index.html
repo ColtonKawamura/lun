@@ -959,6 +959,19 @@ body {
 .log-entry:last-child { border-bottom: none; }
 .log-time { color: #6c707a; font-size: 10.5px; }
 .log-hash { color: #6c707a; font-family: var(--mono); font-size: 10.5px; }
+.log-edited { color: #6c707a; font-size: 10.5px; font-style: italic; }
+/* The History entry j/k is on (`e` edits it). The spread and outline sit
+   outside the box, so highlighting never shifts the text; the section's side
+   padding leaves room for them. */
+#logsSection { padding: 12px 10px 6px; }
+.log-entry.log-active {
+  background: rgba(124, 92, 255, 0.12);
+  box-shadow: 0 0 0 5px rgba(124, 92, 255, 0.12);
+  outline: 1px solid rgba(124, 92, 255, 0.55);
+  outline-offset: 5px;
+  border-radius: 2px;
+  border-bottom-color: transparent;
+}
 .log-message { margin-top: 4px; word-break: break-word; }
 .log-message p { margin: 0 0 5px; }
 .log-message p:last-child { margin-bottom: 0; }
@@ -1793,6 +1806,7 @@ body {
       <tr><td>Space c p</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
       <tr><td>Space c b</td><td>Switch board (or click the directory in the header) — every board being served on this machine, filters as you type</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
+      <tr><td>e</td><td>Task window: edit the highlighted History entry — j / k walk the entries, newest first (Enter saves, Shift+Enter adds a line)</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
       <tr><td>Space v</td><td>Toggle vim keys in the notes editor (off by default; remembered per browser; desktop only, hidden on touch)</td></tr>
@@ -1862,6 +1876,7 @@ let leaderL = false; // Space l is waiting for the second l (<leader>l l opens t
 // The quick log pop-up (<leader>l l): the card it writes to, and what had
 // focus before it opened (focus goes back there when it closes).
 let quickLogKey = null;
+let quickLogHash = null; // set while the box is rewording a History entry
 let quickLogPrevFocus = null;
 // The open finder: 'title' (Space f f), 'text' (Space f g) or 'board' (Space
 // c b). `finderItems` holds the rows on screen: title mode wraps {task, score,
@@ -1877,6 +1892,8 @@ let finderSeq = 0;
 let finderTimer = null;
 let modalFieldIndex = 0;
 let linkIndex = 0;
+let logIndex = 0;       // the History entry j/k is on, newest first
+let modalLogs = [];     // the task window's History, as /logs returned it
 let zBuffer = false;
 let zBufferTimer = null;
 let dBuffer = false;
@@ -1893,8 +1910,9 @@ const MOVE_UNDO_LIMIT = 50;
 let modalInsertMode = false;
 // Keyboard order inside the task modal. A collapsible section's header is one
 // stop; the controls in its body are the following stops and are skipped while
-// the section is collapsed (see modalFieldVisible).
-const modalFields = ['fieldsSection', 'editStatus', 'editPriority', 'editProject', 'editScope', 'editAssignee', 'editTitle', 'linksSection', 'editNotes', 'logMessageInput', 'attachmentsSection', 'prsSection'];
+// the section is collapsed (see modalFieldVisible). Links and History are one
+// stop each that j/k walks row by row (linkIndex, logIndex).
+const modalFields = ['fieldsSection', 'editStatus', 'editPriority', 'editProject', 'editScope', 'editAssignee', 'editTitle', 'linksSection', 'editNotes', 'logMessageInput', 'attachmentsSection', 'logsSection', 'prsSection'];
 // Sections that collapse. Notes and the log/history stay open.
 const SECTIONS = ['fieldsSection', 'linksSection', 'attachmentsSection', 'prsSection'];
 // Collapsed state survives a reload, so opening the next card keeps the layout
@@ -2939,6 +2957,7 @@ function highlightModalField(idx, noScroll) {
     }
   });
   updateLinkHighlight();
+  updateLogHighlight();
   if (!noScroll) scrollModalToField();
 }
 function modalFieldVisible(idx) {
@@ -2958,6 +2977,8 @@ function modalStep(dir) {
 function modalFieldContainer(idx) {
   const el = document.getElementById(modalFields[idx]);
   if (!el) return null;
+  // History can be far taller than the window: scroll to the entry, not to it.
+  if (modalFields[idx] === 'logsSection' && logEntries()[logIndex]) return logEntries()[logIndex];
   return el.closest('.form-row') || el.closest('.modal-section') || el.closest('.log-input-row') || el;
 }
 
@@ -3029,6 +3050,15 @@ function updateLinkHighlight() {
   const active = modalFields[modalFieldIndex] === 'linksSection';
   document.querySelectorAll('#linksList .link-item').forEach((d, i) => {
     d.classList.toggle('link-active', active && i === linkIndex);
+  });
+}
+function logEntries() {
+  return document.querySelectorAll('#logsList .log-entry');
+}
+function updateLogHighlight() {
+  const active = modalFields[modalFieldIndex] === 'logsSection';
+  logEntries().forEach((d, i) => {
+    d.classList.toggle('log-active', active && i === logIndex);
   });
 }
 function scrollModalToField(mode) {
@@ -3145,7 +3175,7 @@ async function openModal(key, taskOverride) {
   applyAllSections();
   
   // Init modal navigation
-  modalFieldIndex = 0; linkIndex = 0;
+  modalFieldIndex = 0; linkIndex = 0; logIndex = 0;
   modalInsertMode = false;
   highlightModalField(0);
   
@@ -3191,6 +3221,11 @@ async function loadTaskDetails(key) {
   try {
     const res = await fetch(`/api/tasks/${key}/logs`);
     const logs = await res.json();
+    // A reload keeps j/k on the same entry, even when newer ones arrived.
+    const kept = modalLogs[logIndex] && modalLogs[logIndex].hash;
+    modalLogs = logs;
+    const at = logs.findIndex(l => l.hash === kept);
+    logIndex = at >= 0 ? at : Math.min(logIndex, Math.max(0, logs.length - 1));
     document.getElementById('logsSection').style.display = logs.length ? 'block' : 'none';
     document.getElementById('logsList').innerHTML = logs.map(l => {
       const msgEl = document.createElement('div');
@@ -3201,8 +3236,9 @@ async function loadTaskDetails(key) {
       const hash = l.hash
         ? ` <code class="log-hash" title="${l.hash}">(${l.hash.slice(0, 7)})</code>`
         : '';
+      const edited = l.original != null ? ' <span class="log-edited">edited</span>' : '';
       msgEl.innerHTML = `<span class="log-time">${l.timestamp}</span>
-        <span class="log-action ${l.action}">${l.action}</span>${hash}
+        <span class="log-action ${l.action}">${l.action}</span>${hash}${edited}
         <div class="log-message"></div>`;
       const msgSpan = msgEl.querySelector('.log-message');
       // The server renders the message's markdown: paragraphs, bullets and
@@ -3217,6 +3253,7 @@ async function loadTaskDetails(key) {
     // Render math in log entries: the server emits .lun-math spans, the same
     // as the notes; notesMath also runs KaTeX's delimiter pass as a fallback.
     document.querySelectorAll('#logsList .log-message').forEach(notesMath);
+    updateLogHighlight();
   } catch(e) {
     document.getElementById('logsSection').style.display = 'none';
   }
@@ -3311,7 +3348,9 @@ async function addLogMessage() {
 // window's log row uses); Shift+Enter adds a line, and the box grows with its
 // text; Esc, Cancel or a click outside closes without writing, and a blank box
 // writes nothing. The dialog's branch at the top of handleKeyboard owns Enter,
-// Shift+Enter, Esc and Tab while it is open.
+// Shift+Enter, Esc and Tab while it is open. `e` on a History entry opens the
+// same box pre-filled (openLogEdit); Enter then posts the new text to
+// POST /api/tasks/{key}/logs/{hash}.
 function growQuickLogInput() {
   const input = document.getElementById('quickLogInput');
   if (!input) return;
@@ -3319,7 +3358,13 @@ function growQuickLogInput() {
   input.style.height = Math.min(input.scrollHeight, 180) + 'px';
 }
 
-function openQuickLog() {
+function openLogEdit() {
+  const entry = modalLogs[logIndex];
+  if (entry && editingTask) openQuickLog(entry);
+}
+
+// `entry` is the History entry being reworded; without one, a new log line.
+function openQuickLog(entry) {
   // In the task window the open task is the one being logged, even if a board
   // key that fell through behind the window moved activeCard.
   const inModal = document.getElementById('modalOverlay').classList.contains('active');
@@ -3327,14 +3372,22 @@ function openQuickLog() {
   if (!key) { showCopyToast('Select a card first'); return; }
   const task = tasks.find(t => t.task_key === key);
   quickLogKey = key;
+  quickLogHash = entry ? entry.hash : null;
   quickLogPrevFocus = document.activeElement;
+  document.getElementById('qlTitle').textContent = entry ? `Edit log ${entry.hash.slice(0, 7)}` : 'Quick log';
+  document.getElementById('qlOk').textContent = entry ? 'Save' : 'Log';
   document.getElementById('qlSummary').textContent = task ? `${key} — ${task.title}` : key;
   document.getElementById('qlError').textContent = '';
   const input = document.getElementById('quickLogInput');
-  input.value = '';
+  input.value = entry ? entry.message : '';
+  input.placeholder = entry
+    ? 'New text (Enter: save, Shift+Enter: new line)'
+    : 'Add a log entry (Enter: log, Shift+Enter: new line)';
   document.getElementById('quickLogOverlay').classList.add('active');
   growQuickLogInput();
   input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.scrollTop = input.scrollHeight;
 }
 
 function closeQuickLog() {
@@ -3344,6 +3397,7 @@ function closeQuickLog() {
   const prev = quickLogPrevFocus;
   const key = quickLogKey;
   quickLogKey = null;
+  quickLogHash = null;
   quickLogPrevFocus = null;
   // A live refresh can replace the card under the focus while the dialog is
   // open, so fall back to the card's key when the old element is gone.
@@ -3358,20 +3412,22 @@ async function submitQuickLog() {
   const input = document.getElementById('quickLogInput');
   const message = input.value.trim();
   if (!message) return; // blank: nothing to log; the box stays open
+  const hash = quickLogHash;
   try {
-    const res = await fetch(`/api/tasks/${key}/logs`, {
+    const res = await fetch(hash ? `/api/tasks/${key}/logs/${hash}` : `/api/tasks/${key}/logs`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({message})
     });
     if (!res.ok) throw new Error(await res.text());
     closeQuickLog();
-    showCopyToast('Logged ' + key);
+    showCopyToast(hash ? `Saved log ${hash.slice(0, 7)}` : 'Logged ' + key);
     loadTasks().then(render);
-    // The task window's History reloads too when it shows the same card.
-    if (editingTask === key) loadTaskDetails(key);
+    // The task window's History reloads too when it shows the same card; a
+    // reworded entry may have changed height, so keep it in view.
+    if (editingTask === key) loadTaskDetails(key).then(() => { if (hash) scrollModalToField(); });
   } catch (e) {
-    document.getElementById('qlError').textContent = 'Failed to add log: ' + e.message;
+    document.getElementById('qlError').textContent = (hash ? 'Failed to save: ' : 'Failed to add log: ') + e.message;
   }
 }
 
@@ -5438,19 +5494,32 @@ function handleKeyboard(e) {
       return;
     }
     const nLinks = document.querySelectorAll('#linksList .link-item').length;
+    // e rewords the highlighted History entry. Enter does nothing there; left
+    // alone it would reach the board's Enter and reopen the window at the top.
+    const onLogs = modalFields[modalFieldIndex] === 'logsSection';
+    if (onLogs && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'e' || e.key === 'Enter')) {
+      e.preventDefault();
+      if (e.key === 'e') openLogEdit();
+      return;
+    }
+    const nLogs = logEntries().length;
     if (e.key === 'j' || e.key === 'ArrowDown') {
       e.preventDefault();
       if (onLinks && linkIndex < nLinks - 1) { linkIndex++; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      if (onLogs && logIndex < nLogs - 1) { logIndex++; updateLogHighlight(); scrollModalToField(); return; }
       modalFieldIndex = modalStep(1);
       if (modalFields[modalFieldIndex] === 'linksSection') linkIndex = 0;
+      if (modalFields[modalFieldIndex] === 'logsSection') logIndex = 0;
       highlightModalField(modalFieldIndex);
       return;
     }
     if (e.key === 'k' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (onLinks && linkIndex > 0) { linkIndex--; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      if (onLogs && logIndex > 0) { logIndex--; updateLogHighlight(); scrollModalToField(); return; }
       modalFieldIndex = modalStep(-1);
       if (modalFields[modalFieldIndex] === 'linksSection') linkIndex = Math.max(0, document.querySelectorAll('#linksList .link-item').length - 1);
+      if (modalFields[modalFieldIndex] === 'logsSection') logIndex = Math.max(0, nLogs - 1);
       highlightModalField(modalFieldIndex);
       return;
     }

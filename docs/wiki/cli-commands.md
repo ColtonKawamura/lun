@@ -180,7 +180,7 @@ lun move T-001 "Website"
 
 ### `lun log <project|task> [-N] [--oneline] [--json] [--since ID]`
 
-`--since ID` keeps only entries with a larger log id (an empty result means nothing changed); `--json` adds id and entity key.
+`--since ID` keeps only entries with a larger log id (an empty result means no new entries; an `--amend` of an old one is not new); `--json` adds id and entity key.
 
 View commit-style history, newest first. `-N` keeps only the N newest
 entries, so you can look at the recent past of one task without reading all
@@ -190,6 +190,14 @@ lun log P-001                   # Project logs (includes its tasks' entries)
 lun log T-001                   # Task logs
 lun log T-001 --oneline         # One-line format
 lun log T-001 -3 --oneline      # Only the 3 newest entries of T-001
+```
+
+### `lun log <hash> --amend -m "<text>"`
+Edit one entry. It keeps its hash, time, action and place; every view shows the new text,
+marked `(a1b2c3d, edited)`, and `lun log <hash>` also shows the first wording. Repeat `-m`
+for paragraphs. The same text again writes nothing.
+```sh
+lun log a1b2c3d --amend -m "fixed figure labels and resubmitted"
 ```
 
 ### `lun log <hash> [--old-notes]`

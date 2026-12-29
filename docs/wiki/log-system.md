@@ -19,6 +19,7 @@ The log system provides git-style commit history for projects and tasks.
 - `ARCHIVE`: Archived
 - `UNARCHIVE`: Unarchived (`lun task unarchive`, or Undo in the web UI)
 - `DELETE`: A project or a task was permanently deleted. A project's trace goes on `P-000`; a task's trace goes on its project (or `P-000`), since their own history is deleted with them
+- `AMEND`: An edit of an earlier entry. It is never listed; the entry it names shows the new text, marked `edited`
 
 ### Users
 - `cli`: Command line interface
@@ -50,6 +51,14 @@ lun log <project|task> -m "message"
 $ lun log T-001 -m "Fixed the bug"
 Log #12 committed to T-001: Fixed the bug
 ```
+
+### Edit an Entry
+```sh
+lun log <hash> --amend -m "new text"
+```
+
+The hash is the one in brackets after a message. The entry keeps its hash, time and
+place, and `lun log <hash>` shows the first wording too.
 
 ### Show Last N Logs (`-N`)
 ```sh
@@ -140,6 +149,12 @@ Get all log entries.
   }
 ]
 ```
+
+### POST /api/tasks/{key}/logs/{hash}
+Edit one entry of that task. Body `{"message": "new text"}`; the reply is
+`{"changed": true}`, or `false` when the entry already reads that way. A blank
+message is `400`, and a hash that is not on this task is `404`. Entries that
+were edited carry the first wording in `original`.
 
 ### POST /api/projects/{key}/logs
 Add a log entry to a project (same as task logs).
