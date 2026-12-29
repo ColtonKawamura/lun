@@ -714,6 +714,15 @@ fn hash_card_picker_and_links_are_wired() {
     assert!(!css_rules_for(style, "a.card-ref").is_empty(), "the card link is styled");
     // The help overlay names the key.
     assert!(html.contains("<tr><td>#</td><td>In notes, the log box, quick log or commit message: link a card"));
+    // Review round 2: Enter with no matches goes through to the box (log /
+    // commit / newline); Esc's dismissal sticks while the caret is in `#word`;
+    // unassigned cards have a chip of their own.
+    assert!(
+        html.contains("if (!hashItems.length) {\n      // Nothing to pick: close the list and let Enter do what it normally"),
+        "Enter with an empty picker closes the list and falls through"
+    );
+    assert!(html.contains("if (q.start === hashDismissed) { closeHashPop(); return; }"));
+    assert!(html.contains("if (counts.has(null)) chips.push({id: 'none', name: 'Unassigned', n: counts.get(null)});"));
 }
 
 #[test]
@@ -735,6 +744,15 @@ fn new_card_form_replaces_the_inline_title_box() {
     // The old inline title box is gone (code, markup and CSS).
     assert!(!html.contains("new-card-form"), "the inline new-card box is removed");
     assert!(!html.contains("function handleNewCardForm"), "its key handler is removed");
+    // Review round 2: one create at a time; a failed notes save keeps the card
+    // and turns the form into its editor; a link click cannot drop the draft;
+    // openModal resets the New card state; the picker list refreshes.
+    assert!(html.contains("if (newCardBusy) return;"));
+    assert!(html.contains(", but its notes were not saved. Save again to retry."));
+    assert!(html.contains("'Create or cancel the new card first'"));
+    assert!(html.contains("    creatingCard = false;\n    setNewCardFooter(false);\n    setNewCardFields(false);\n  }\n  editingTask = key;"));
+    assert!(html.contains("  // The new card belongs in the picker and in the `#T-xxxx` link list now.\n  loadAllCardTasks();"));
+    assert!(html.contains("  // A renamed card shows its new title in the `#` picker and in links.\n  loadAllCardTasks();"));
 }
 
 #[test]

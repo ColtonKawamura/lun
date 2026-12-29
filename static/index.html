@@ -3324,8 +3324,21 @@ function openNewCard(preferredStatus) {
   highlightModalField(modalFieldIndex);
 }
 
-// Save on a New card form: ask for the first log message, then create.
+// Save on a New card form: ask for the first log message, then create. One
+// create at a time: a second Save while the dialog or the request is still in
+// flight is ignored, so a double Cmd+Enter cannot make two cards.
+let newCardBusy = false;
 async function commitNewCard() {
+  if (newCardBusy) return;
+  newCardBusy = true;
+  try {
+    await commitNewCardNow();
+  } finally {
+    newCardBusy = false;
+  }
+}
+
+async function commitNewCardNow() {
   const err = document.getElementById('newCardError');
   const title = document.getElementById('editTitle').value.trim();
   if (!title) {
@@ -3362,12 +3375,33 @@ async function commitNewCard() {
     return;
   }
   if (notes) {
-    await updateTaskOnServer(task.task_key, {notes, message: 'add notes'});
+    const saved = await updateTaskOnServer(task.task_key, {notes, message: 'add notes'});
+    if (!saved || saved.error) {
+      // The card exists now but its notes did not save. Turn the form into
+      // that card's editor with the typed notes still in it, so Save retries
+      // the notes instead of creating a second card.
+      creatingCard = false;
+      editingTask = task.task_key;
+      activeCard = {key: task.task_key};
+      setNewCardFooter(false);
+      setNewCardFields(false);
+      document.getElementById('modalTitle').textContent = `${task.task_key} — ${task.title}`;
+      err.textContent = `Created ${task.task_key}, but its notes were not saved. Save again to retry.`;
+      err.style.display = '';
+      loadAllCardTasks();
+      await loadTaskDetails(task.task_key);
+      applyAllSections();
+      await loadTasks();
+      render();
+      return;
+    }
   }
   closeModal();
   showCopyToast('Created ' + task.task_key);
   activeCard = {key: task.task_key};
   await loadTasks();
+  // The new card belongs in the picker and in the `#T-xxxx` link list now.
+  loadAllCardTasks();
   render();
   setActiveCard();
   const card = document.querySelector(`.card[data-key="${task.task_key}"]`);
@@ -3381,8 +3415,13 @@ async function openModal(key, taskOverride) {
   const task = taskOverride || tasks.find(t => t.task_key === key);
   if (!task) return;
   
-  creatingCard = false;
-  setNewCardFooter(false);
+  if (creatingCard) {
+    // Coming from the New card form: put back its footer, its hidden sections
+    // and the Details collapse state a real card's window has.
+    creatingCard = false;
+    setNewCardFooter(false);
+    setNewCardFields(false);
+  }
   editingTask = key;
   activeCard = {key};
   setActiveCard();
@@ -3561,6 +3600,8 @@ async function saveModal() {
   await updateTaskOnServer(editingTask, updates);
   closeModal();
   await loadTasks();
+  // A renamed card shows its new title in the `#` picker and in links.
+  loadAllCardTasks();
   render();
 }
 
@@ -3953,6 +3994,8 @@ function onCardRefClick(e) {
   if (!a) return;
   e.preventDefault();
   e.stopPropagation();
+  // A New card form is an unsaved draft: opening another card would drop it.
+  if (newCardOpen()) { showCopyToast('Create or cancel the new card first'); return; }
   jumpToCard(a.dataset.cardRef);
 }
 
@@ -4011,7 +4054,6 @@ function hashQueryFor(el) {
   const m = /(^|\s)#([A-Za-z0-9-]*)$/.exec(before);
   if (!m) return null;
   const start = before.length - m[2].length - 1;
-  if (start === hashDismissed) return null;
   return {field: el.id, start, q: m[2]};
 }
 
@@ -4034,6 +4076,9 @@ function refreshHashPop() {
     hashDismissed = -1;
     return;
   }
+  // Esc or a pick closed this `#word`: keep the list shut while the caret
+  // stays in that word (typing more letters of it does not reopen it).
+  if (q.start === hashDismissed) { closeHashPop(); return; }
   if (!hashPop) { hashProj = null; hashIndex = 0; }
   hashPop = q;
   renderHashPop();
@@ -4048,7 +4093,8 @@ function hashMatches(q) {
   const ranked = [];
   for (const task of pool) {
     if (task.task_key === cur) continue;
-    if (hashProj != null && task.project_id !== hashProj) continue;
+    // hashProj is a project id, 'none' for the Unassigned chip, or null for All.
+    if (hashProj != null && (hashProj === 'none' ? task.project_id != null : task.project_id !== hashProj)) continue;
     if (!needle) {
       ranked.push({task, score: 0, indices: []});
       continue;
@@ -4074,6 +4120,9 @@ function hashChips() {
   const pool = allCardTasks.length ? allCardTasks : tasks;
   pool.forEach(t => counts.set(t.project_id, (counts.get(t.project_id) || 0) + 1));
   const chips = [{id: null, name: 'All', n: pool.length}];
+  // Cards with no project can be filtered too ('none' is the chip's id; null
+  // is the All chip).
+  if (counts.has(null)) chips.push({id: 'none', name: 'Unassigned', n: counts.get(null)});
   projects.forEach(p => {
     if (counts.has(p.id)) chips.push({id: p.id, name: p.name, n: counts.get(p.id), color: projectColor(p.id)});
   });
@@ -4184,6 +4233,13 @@ function hashPopKey(e) {
     return true;
   }
   if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+    if (!hashItems.length) {
+      // Nothing to pick: close the list and let Enter do what it normally
+      // does in the box (log the message, commit, a new line in notes).
+      hashDismissed = hashPop.start;
+      closeHashPop();
+      return false;
+    }
     e.preventDefault();
     hashPick(hashIndex);
     return true;
@@ -4221,7 +4277,7 @@ function setupHashPop() {
     const chip = e.target.closest ? e.target.closest('.hp-chip') : null;
     if (chip) {
       const pid = chip.dataset.pid;
-      hashSetProject(pid ? Number(pid) : null);
+      hashSetProject(pid === '' ? null : pid === 'none' ? 'none' : Number(pid));
       return;
     }
     const row = e.target.closest ? e.target.closest('.hp-row') : null;
@@ -7100,6 +7156,7 @@ async function archiveTask(key, title) {
   } catch (e) { alert('Could not archive ' + key + ': ' + e); return false; }
   activeCard = null;
   await loadTasks();
+  loadAllCardTasks();
   render();
   showUndoToast('Archived ' + key + (title ? ' — ' + title : ''), key);
   return true;
@@ -7113,6 +7170,7 @@ async function undoDeleteTask() {
     if (!res.ok) { alert('Could not restore ' + key); return; }
   } catch (e) { alert('Could not restore ' + key + ': ' + e); return; }
   await loadTasks();
+  loadAllCardTasks();
   render();
 }
 document.getElementById('undoToastBtn').addEventListener('click', undoDeleteTask);
