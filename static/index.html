@@ -2956,8 +2956,9 @@ function setupEventListeners() {
   document.getElementById('addLogBtn').addEventListener('click', addLogMessage);
   const logMessageInput = document.getElementById('logMessageInput');
   logMessageInput.addEventListener('keydown', e => {
-    // Enter with the `#` card picker open picks the card, it does not log.
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !hashPopOpen()) {
+    // Enter with the `#` card picker open and a card to pick takes the card, it
+    // does not log; an empty picker (no matches) lets Enter log as usual.
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !(hashPopOpen() && hashItems.length)) {
       e.preventDefault();
       addLogMessage();
     }
@@ -3388,7 +3389,7 @@ async function commitNewCardNow() {
       document.getElementById('modalTitle').textContent = `${task.task_key} — ${task.title}`;
       err.textContent = `Created ${task.task_key}, but its notes were not saved. Save again to retry.`;
       err.style.display = '';
-      loadAllCardTasks();
+      await loadAllCardTasks();
       await loadTaskDetails(task.task_key);
       applyAllSections();
       await loadTasks();
@@ -3401,7 +3402,7 @@ async function commitNewCardNow() {
   activeCard = {key: task.task_key};
   await loadTasks();
   // The new card belongs in the picker and in the `#T-xxxx` link list now.
-  loadAllCardTasks();
+  await loadAllCardTasks();
   render();
   setActiveCard();
   const card = document.querySelector(`.card[data-key="${task.task_key}"]`);
@@ -3601,7 +3602,7 @@ async function saveModal() {
   closeModal();
   await loadTasks();
   // A renamed card shows its new title in the `#` picker and in links.
-  loadAllCardTasks();
+  await loadAllCardTasks();
   render();
 }
 
@@ -4037,7 +4038,7 @@ async function loadAllCardTasks() {
 // `[[` picker in Obsidian, so the cursor never leaves the text.
 const HASH_FIELDS = ['editNotes', 'logMessageInput', 'quickLogInput', 'commitMsgInput'];
 let hashPop = null;        // {field, start, q} while the list is open
-let hashDismissed = -1;    // start offset of a `#` closed with Esc / a pick
+let hashDismissed = null;  // {field, start} of a `#word` closed with Esc / a pick
 let hashProj = null;       // project_id the chip filter is set to; null = All
 let hashIndex = 0;
 let hashItems = [];
@@ -4073,12 +4074,14 @@ function refreshHashPop() {
   const q = hashQueryFor(el);
   if (!q) {
     closeHashPop();
-    hashDismissed = -1;
+    hashDismissed = null;
     return;
   }
   // Esc or a pick closed this `#word`: keep the list shut while the caret
-  // stays in that word (typing more letters of it does not reopen it).
-  if (q.start === hashDismissed) { closeHashPop(); return; }
+  // stays in that word (typing more letters of it does not reopen it). The
+  // box and the word's start offset both have to match: the same offset in
+  // another box, or after the text was cleared and retyped, is a new word.
+  if (hashDismissed && q.field === hashDismissed.field && q.start === hashDismissed.start) { closeHashPop(); return; }
   if (!hashPop) { hashProj = null; hashIndex = 0; }
   hashPop = q;
   renderHashPop();
@@ -4196,7 +4199,7 @@ function hashPick(i) {
   el.value = el.value.slice(0, hashPop.start) + insert + el.value.slice(caret);
   const pos = hashPop.start + insert.length;
   el.setSelectionRange(pos, pos);
-  hashDismissed = hashPop.start;
+  hashDismissed = {field: el.id, start: hashPop.start};
   closeHashPop();
   el.dispatchEvent(new Event('input', {bubbles: true}));
   if (el.id === 'commitMsgInput' || el.id === 'quickLogInput') {
@@ -4235,8 +4238,9 @@ function hashPopKey(e) {
   if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
     if (!hashItems.length) {
       // Nothing to pick: close the list and let Enter do what it normally
-      // does in the box (log the message, commit, a new line in notes).
-      hashDismissed = hashPop.start;
+      // does in the box (log the message, commit, a new line in notes). No
+      // dismissal is kept: the box is often cleared by that action, and the
+      // next `#` typed there is a new word.
       closeHashPop();
       return false;
     }
@@ -4247,7 +4251,7 @@ function hashPopKey(e) {
   if (e.key === 'Escape') {
     e.preventDefault();
     e.stopPropagation();
-    hashDismissed = hashPop.start;
+    hashDismissed = {field: hashPop.field, start: hashPop.start};
     closeHashPop();
     return true;
   }
@@ -4269,7 +4273,7 @@ function setupHashPop() {
   // A box opened again starts fresh: an Esc in an earlier text at the same
   // offset must not silence the picker in the new text.
   document.addEventListener('focusin', e => {
-    if (e.target && HASH_FIELDS.includes(e.target.id)) hashDismissed = -1;
+    if (e.target && HASH_FIELDS.includes(e.target.id)) hashDismissed = null;
   });
   // Picking from the list must not blur the box (focus stays where you type).
   pop.addEventListener('mousedown', e => e.preventDefault());
@@ -7156,7 +7160,7 @@ async function archiveTask(key, title) {
   } catch (e) { alert('Could not archive ' + key + ': ' + e); return false; }
   activeCard = null;
   await loadTasks();
-  loadAllCardTasks();
+  await loadAllCardTasks();
   render();
   showUndoToast('Archived ' + key + (title ? ' — ' + title : ''), key);
   return true;
@@ -7170,7 +7174,7 @@ async function undoDeleteTask() {
     if (!res.ok) { alert('Could not restore ' + key); return; }
   } catch (e) { alert('Could not restore ' + key + ': ' + e); return; }
   await loadTasks();
-  loadAllCardTasks();
+  await loadAllCardTasks();
   render();
 }
 document.getElementById('undoToastBtn').addEventListener('click', undoDeleteTask);

@@ -687,7 +687,7 @@ fn hash_card_picker_and_links_are_wired() {
         "the notes editor yields to the picker"
     );
     // Enter in the log box with the picker open picks the card, it does not log.
-    assert!(html.contains("if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !hashPopOpen()) {"));
+    assert!(html.contains("if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !(hashPopOpen() && hashItems.length)) {"));
     // The project chips: All first, Tab / Shift+Tab cycles, a click picks.
     assert!(html.contains("const chips = [{id: null, name: 'All', n: pool.length}];"));
     assert!(html.contains("if (e.key === 'Tab') {\n    e.preventDefault();\n    const chips = hashChips();"));
@@ -695,7 +695,7 @@ fn hash_card_picker_and_links_are_wired() {
     assert!(html.contains("if (!hashPop) { hashProj = null; hashIndex = 0; }"), "every opening starts on All");
     // Picking inserts `#T-xxxx ` and closes the picker; Esc closes only it.
     assert!(html.contains("const insert = '#' + key + ' ';"));
-    assert!(html.contains("hashDismissed = hashPop.start;\n  closeHashPop();"));
+    assert!(html.contains("hashDismissed = {field: el.id, start: hashPop.start};\n  closeHashPop();"));
     // The link: a text node of an existing key becomes a.card-ref, and a
     // click opens that card.
     assert!(html.contains("const CARD_REF_RE = /#([Tt]-[0-9a-z]{2,6})(?![0-9a-z-])/g;"));
@@ -721,7 +721,7 @@ fn hash_card_picker_and_links_are_wired() {
         html.contains("if (!hashItems.length) {\n      // Nothing to pick: close the list and let Enter do what it normally"),
         "Enter with an empty picker closes the list and falls through"
     );
-    assert!(html.contains("if (q.start === hashDismissed) { closeHashPop(); return; }"));
+    assert!(html.contains("if (hashDismissed && q.field === hashDismissed.field && q.start === hashDismissed.start) { closeHashPop(); return; }"));
     assert!(html.contains("if (counts.has(null)) chips.push({id: 'none', name: 'Unassigned', n: counts.get(null)});"));
 }
 
@@ -751,8 +751,8 @@ fn new_card_form_replaces_the_inline_title_box() {
     assert!(html.contains(", but its notes were not saved. Save again to retry."));
     assert!(html.contains("'Create or cancel the new card first'"));
     assert!(html.contains("    creatingCard = false;\n    setNewCardFooter(false);\n    setNewCardFields(false);\n  }\n  editingTask = key;"));
-    assert!(html.contains("  // The new card belongs in the picker and in the `#T-xxxx` link list now.\n  loadAllCardTasks();"));
-    assert!(html.contains("  // A renamed card shows its new title in the `#` picker and in links.\n  loadAllCardTasks();"));
+    assert!(html.contains("  // The new card belongs in the picker and in the `#T-xxxx` link list now.\n  await loadAllCardTasks();"));
+    assert!(html.contains("  // A renamed card shows its new title in the `#` picker and in links.\n  await loadAllCardTasks();"));
 }
 
 #[test]
