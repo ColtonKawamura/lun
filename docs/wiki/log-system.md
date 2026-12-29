@@ -20,6 +20,7 @@ The log system provides git-style commit history for projects and tasks.
 - `UNARCHIVE`: Unarchived (`lun task unarchive`, or Undo in the web UI)
 - `DELETE`: A project or a task was permanently deleted. A project's trace goes on `P-000`; a task's trace goes on its project (or `P-000`), since their own history is deleted with them
 - `AMEND`: An edit of an earlier entry. It is never listed; the entry it names shows the new text, marked `edited`
+- `TAG`, `UNTAG`: A tag put on or taken off an earlier entry. Never listed either; the entry shows the tag
 
 ### Users
 - `cli`: Command line interface
@@ -59,6 +60,20 @@ lun log <hash> --amend -m "new text"
 
 The hash is the one in brackets after a message. The entry keeps its hash, time and
 place, and `lun log <hash>` shows the first wording too.
+
+### Tag an Entry
+```sh
+lun tag <name> <hash|project|task>
+```
+
+```
+$ lun tag printer-wait 9a8f924
+Tagged 9a8f924 on T-001 as 'printer-wait': next: wait for the 3D printer
+```
+
+Works like `git tag`: a bare `lun tag` lists them, `-f` moves a name, `-d` deletes one. The
+card's front on the web board shows its newest tagged entry. See
+[CLI commands](cli-commands.md#lun-tag--f-name-hashprojecttask).
 
 ### Show Last N Logs (`-N`)
 ```sh

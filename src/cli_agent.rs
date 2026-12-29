@@ -184,10 +184,11 @@ fn log_json(e: &LogEntry, keys: &HashMap<(String, i64), String>) -> Value {
         "action": e.action,
         "message": e.message,
         "details": details,
+        "tags": e.tags,
     })
 }
 
-const LOG_FIELDS: [&str; 9] = [
+const LOG_FIELDS: [&str; 10] = [
     "id",
     "hash",
     "entity",
@@ -197,6 +198,7 @@ const LOG_FIELDS: [&str; 9] = [
     "action",
     "message",
     "details",
+    "tags",
 ];
 
 fn status_rank(s: &str) -> usize {

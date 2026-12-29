@@ -180,7 +180,7 @@ lun move T-001 "Website"
 
 ### `lun log <project|task> [-N] [--oneline] [--json] [--since ID]`
 
-`--since ID` keeps only entries with a larger log id (an empty result means no new entries; an `--amend` of an old one is not new); `--json` adds id and entity key.
+`--since ID` keeps only entries with a larger log id (an empty result means no new entries; an `--amend` or a tag on an old one is not new); `--json` adds id, entity key and tags.
 
 View commit-style history, newest first. `-N` keeps only the N newest
 entries, so you can look at the recent past of one task without reading all
@@ -199,6 +199,24 @@ for paragraphs. The same text again writes nothing.
 ```sh
 lun log a1b2c3d --amend -m "fixed figure labels and resubmitted"
 ```
+
+### `lun tag [-f] <name> <hash|project|task>`
+Name a log entry, the way `git tag` names a commit. The web board shows a card's newest
+tagged entry on its front, so a tag keeps the line that matters in view while later
+entries pile up.
+```sh
+lun tag printer-wait a1b2c3d    # Tag one entry by its hash
+lun tag v1 T-001                # Tag the newest entry `lun log T-001` shows
+lun tag                         # List every tag: name, hash, card, date, message
+lun tag T-001                   # Only that card's (or that project's) tags
+lun tag -f v1 d4e5f6a           # Move a name this card already uses
+lun tag -d v1                   # Delete a tag; the entry stays
+lun tag -d v1 T-001             # Which one, when several cards have a `v1`
+lun log v1                      # Open the tagged entry, like `git show v1`
+```
+A name is one word: letters, digits and `-` `_` `.` `/`, starting with a letter or digit. It
+is used once per card, and other cards can use it too. An entry can have several tags. Log
+views show them beside the hash: `(a1b2c3d, tag: v1)`.
 
 ### `lun log <hash> [--old-notes]`
 Every commit message in a log view ends with a short hash, e.g. `update note (a1b2c3d)`.

@@ -149,6 +149,7 @@ Input aliases (CLI, API, TUI): `todo` → `planning`, `doing`/`in-progress`/
 - `UNARCHIVE`
 - `DELETE`
 - `AMEND`: rewords an earlier entry; `details` is `{"amends":"<that entry's hash>"}`. No migration: readers hide these rows and show the newest wording in the original's place
+- `TAG`, `UNTAG`: puts a tag on an earlier entry or takes it off; `message` is the name, `details` is `{"tags":"<that entry's hash>"}`. The newest row for a name decides where it is on that card. Hidden like `AMEND`
 
 ### Log Users
 - `cli`

@@ -88,17 +88,90 @@ macro_rules! latest_amend {
     };
 }
 
+/// The actions of the rows that put a tag on an entry and take it off
+/// (`lun tag`). Like an edit, each is a row of its own: `message` is the name
+/// and `details` the entry's hash. The newest row for a name decides where it
+/// is on that card, so moving a tag is one more `TAG` row.
+const TAG_ACTION: &str = "TAG";
+const UNTAG_ACTION: &str = "UNTAG";
+
+/// The `details` of a `TAG` or `UNTAG` row. The SQL below matches this text.
+fn tag_details(hash: &str) -> String {
+    format!("{{\"tags\":\"{hash}\"}}")
+}
+
+/// A tag name is one word, so names can be listed with spaces between them.
+fn check_tag_name(name: &str) -> Result<()> {
+    if name.starts_with(char::is_alphanumeric)
+        && name.chars().all(|c| c.is_alphanumeric() || "-_./".contains(c))
+    {
+        return Ok(());
+    }
+    Err(DbError::new(
+        "usage",
+        format!("'{name}' is not a tag name (one word of letters, digits and - _ . /)"),
+    ))
+}
+
+/// SQL: the actions of rows that change how an earlier entry reads. They are
+/// not entries, so no reader lists or counts them.
+macro_rules! hidden_actions {
+    () => {
+        "('AMEND', 'TAG', 'UNTAG')"
+    };
+}
+
+/// SQL: whether the row `g` is a tag still in force.
+macro_rules! live_tag {
+    () => {
+        "g.action = 'TAG' AND NOT EXISTS (SELECT 1 FROM logs n
+           WHERE n.entity_type = g.entity_type AND n.entity_id = g.entity_id AND n.id > g.id
+             AND n.action IN ('TAG', 'UNTAG') AND n.message = g.message)"
+    };
+}
+
+/// SQL: the tag names on the log entry `l`, in the order they were added and
+/// separated by spaces, or NULL.
+macro_rules! entry_tags {
+    () => {
+        concat!(
+            "(SELECT group_concat(name, ' ') FROM (SELECT g.message AS name FROM logs g
+               WHERE g.entity_type = l.entity_type AND g.entity_id = l.entity_id AND g.id > l.id
+                 AND g.details = '{\"tags\":\"' || l.hash || '\"}' AND ",
+            live_tag!(),
+            " ORDER BY g.id))"
+        )
+    };
+}
+
+/// SQL: the id of the newest tagged log entry of the task `t`, or NULL.
+macro_rules! newest_tagged {
+    () => {
+        concat!(
+            "(SELECT MAX(e.id) FROM logs g
+                JOIN logs e ON e.entity_type = g.entity_type AND e.entity_id = g.entity_id
+                 AND g.details = '{\"tags\":\"' || e.hash || '\"}'
+               WHERE g.entity_type = 'task' AND g.entity_id = t.id AND ",
+            live_tag!(),
+            ")"
+        )
+    };
+}
+
 /// Every log read starts here: entries as they now read (the message is the
-/// newest wording, the last column the first one when they differ), without
-/// the `AMEND` rows. Callers add `AND ...` and `ORDER BY ...`.
+/// newest wording, then the first one when they differ, then the tags),
+/// without the rows that only change them. Callers add `AND ...` and
+/// `ORDER BY ...`.
 const LOG_SELECT: &str = concat!(
     "SELECT l.id, l.entity_type, l.entity_id, l.timestamp, l.user, l.action,
             COALESCE(m.message, l.message), l.details, l.hash,
-            CASE WHEN m.message <> l.message THEN l.message END
-       FROM logs l
+            CASE WHEN m.message <> l.message THEN l.message END, ",
+    entry_tags!(),
+    " FROM logs l
        LEFT JOIN logs m ON m.id = ",
     latest_amend!(),
-    " WHERE l.action <> 'AMEND'"
+    " WHERE l.action NOT IN ",
+    hidden_actions!()
 );
 
 /// Human-readable list for error messages: "planning, review, ... or closed".
@@ -127,6 +200,11 @@ impl DbError {
     /// Error category (`db`, `io`, `not-found`, `usage`, `ambiguous`, ...).
     pub fn kind(&self) -> &'static str {
         self.kind
+    }
+
+    /// The text without its category, for a surface that shows no category.
+    pub fn message(&self) -> &str {
+        &self.message
     }
 }
 
@@ -292,9 +370,11 @@ pub struct LogEntry {
     pub hash: String,
     /// The first wording, when an edit changed it.
     pub original: Option<String>,
+    /// Names given to this entry with `lun tag`, in the order they were added.
+    pub tags: Vec<String>,
 }
 
-crate::impl_to_json!(LogEntry { id, entity_type, entity_id, timestamp, user, action, message, details, hash, original });
+crate::impl_to_json!(LogEntry { id, entity_type, entity_id, timestamp, user, action, message, details, hash, original, tags });
 
 /// Result of `delete_task`.
 #[derive(Debug, Clone)]
@@ -1400,6 +1480,81 @@ impl Lun {
         Ok((self.log_by_hash(&entry.hash)?, true))
     }
 
+    /// The names in one `entry_tags!` column.
+    fn tag_names(column: Option<String>) -> Vec<String> {
+        column.unwrap_or_default().split_whitespace().map(str::to_string).collect()
+    }
+
+    /// The entry of this card that holds the tag `name`, if any.
+    fn tag_holder(&self, entity_type: &str, entity_id: i64, name: &str) -> Result<Option<LogEntry>> {
+        let history = self.logs_for(entity_type, entity_id)?;
+        Ok(history.into_iter().find(|e| e.tags.iter().any(|t| t == name)))
+    }
+
+    /// Whether `name` can go on an entry of this card that has yet to be
+    /// written: a real name, and not in use there.
+    pub fn check_tag_free(&self, entity_type: &str, entity_id: i64, name: &str) -> Result<()> {
+        check_tag_name(name)?;
+        match self.tag_holder(entity_type, entity_id, name)? {
+            None => Ok(()),
+            Some(e) => Err(DbError::new(
+                "invalid",
+                format!("tag '{name}' is already on {}", &e.hash[..7]),
+            )),
+        }
+    }
+
+    /// Name a log entry (`lun tag`, and `/tag` and `Space t` on the web board).
+    /// A name is used once per card, as in a git repository: one that another
+    /// entry of the card holds is refused, or with `force` moved here. Returns
+    /// the entry a moved name was on.
+    pub fn tag_log(
+        &self,
+        entry: &LogEntry,
+        name: &str,
+        force: bool,
+        user: Option<&str>,
+    ) -> Result<Option<LogEntry>> {
+        if entry.tags.iter().any(|t| t == name) {
+            return Ok(None);
+        }
+        let from = if force {
+            check_tag_name(name)?;
+            self.tag_holder(&entry.entity_type, entry.entity_id, name)?
+        } else {
+            self.check_tag_free(&entry.entity_type, entry.entity_id, name)?;
+            None
+        };
+        self.log(
+            &entry.entity_type,
+            entry.entity_id,
+            TAG_ACTION,
+            name,
+            &tag_details(&entry.hash),
+            user,
+        )?;
+        Ok(from)
+    }
+
+    /// Take the tag `name` off a log entry. The entry itself stays.
+    pub fn untag_log(&self, entry: &LogEntry, name: &str, user: Option<&str>) -> Result<()> {
+        if !entry.tags.iter().any(|t| t == name) {
+            return Err(DbError::new(
+                "not-found",
+                format!("no tag '{name}' on {}", &entry.hash[..7]),
+            ));
+        }
+        self.log(
+            &entry.entity_type,
+            entry.entity_id,
+            UNTAG_ACTION,
+            name,
+            &tag_details(&entry.hash),
+            user,
+        )?;
+        Ok(())
+    }
+
     pub fn now() -> String {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1702,10 +1857,11 @@ impl Lun {
         };
         let links = count("SELECT COUNT(*) FROM links WHERE task_id = ?1")?;
         let prs = count("SELECT COUNT(*) FROM prs WHERE task_id = ?1")?;
-        let log_entries = count(
+        let log_entries = count(concat!(
             "SELECT COUNT(*) FROM logs WHERE entity_type = 'task' AND entity_id = ?1
-             AND action <> 'AMEND'",
-        )?;
+             AND action NOT IN ",
+            hidden_actions!()
+        ))?;
 
         self.conn.execute("DELETE FROM attachments WHERE task_id = ?1", [task_id])?;
         self.conn.execute("DELETE FROM links WHERE task_id = ?1", [task_id])?;
@@ -2727,21 +2883,41 @@ impl Lun {
         }
     }
 
-    /// Newest log message per task key, in one query, for the board's card
-    /// previews — one statement instead of one request per card.
+    /// The log message each card shows, per task key: its newest tagged entry,
+    /// or its newest entry when none is tagged. One query for the whole board
+    /// instead of one request per card.
     pub fn last_commit_messages(&self) -> Result<Vec<(String, String)>> {
         let mut stmt = self.conn.prepare(concat!(
             "SELECT t.task_key, COALESCE(m.message, l.message)
                FROM tasks t
-               JOIN logs l ON l.id = (SELECT MAX(id) FROM logs
-                                       WHERE entity_type = 'task' AND entity_id = t.id
-                                         AND action <> 'AMEND')
-               LEFT JOIN logs m ON m.id = ",
+               JOIN logs l ON l.id = COALESCE(",
+            newest_tagged!(),
+            ", (SELECT MAX(id) FROM logs
+                 WHERE entity_type = 'task' AND entity_id = t.id
+                   AND action NOT IN ",
+            hidden_actions!(),
+            ")) LEFT JOIN logs m ON m.id = ",
             latest_amend!(),
             " ORDER BY t.id"
         ))?;
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// The tags on the entry each card shows, per task key; cards with no
+    /// tagged entry are left out.
+    pub fn card_tags(&self) -> Result<Vec<(String, Vec<String>)>> {
+        let mut stmt = self.conn.prepare(concat!(
+            "SELECT t.task_key, ",
+            entry_tags!(),
+            " FROM tasks t JOIN logs l ON l.id = ",
+            newest_tagged!(),
+            " ORDER BY t.id"
+        ))?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, Self::tag_names(r.get(1)?))))?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(rows)
     }
@@ -2771,6 +2947,7 @@ impl Lun {
             details: r.get(7)?,
             hash: r.get(8)?,
             original: r.get(9)?,
+            tags: Self::tag_names(r.get(10)?),
         })
     }
 

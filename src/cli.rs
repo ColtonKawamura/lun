@@ -12,6 +12,8 @@
 //! - `lun log <project|task>` — commit-style history.
 //! - `lun log <hash> --amend -m "<text>"` — reword one entry; its first
 //!   wording stays on record.
+//! - `lun tag [-f|-d] <name> <hash|project|task>` — name a log entry, like
+//!   `git tag`; `lun tag` lists the names.
 //! - `lun grep "<text>"` — substring search across projects, tasks, and commits.
 //!
 //! Phase 4 adds Mac linking & attachments:
@@ -57,7 +59,7 @@ use crate::db::{
 };
 const PROJECT_STATUSES: [&str; 2] = ["active", "inactive"];
 const TASK_SORT_KEYS: [&str; 5] = ["key", "title", "status", "priority", "updated"];
-const TOP_LEVEL_COMMANDS: [&str; 20] = [
+const TOP_LEVEL_COMMANDS: [&str; 21] = [
     "brief",
     "rm",
     "init",
@@ -69,6 +71,7 @@ const TOP_LEVEL_COMMANDS: [&str; 20] = [
     "move",
     "attach",
     "log",
+    "tag",
     "grep",
     "status",
     "link",
@@ -118,6 +121,16 @@ fn project_candidates(app: Option<&App>) -> Vec<String> {
         for project in projects {
             push_unique(&mut out, project.project_key);
             push_unique(&mut out, project.name);
+        }
+    }
+    out
+}
+
+fn tag_candidates(app: Option<&App>) -> Vec<String> {
+    let mut out = Vec::new();
+    for entry in app.and_then(|a| a.lun.list_all_logs().ok()).unwrap_or_default() {
+        for name in entry.tags {
+            push_unique(&mut out, name);
         }
     }
     out
@@ -181,6 +194,7 @@ fn completion_flags(tokens: &[String]) -> Vec<String> {
         },
         "open-uri" => extend_unique(&mut out, ["--on"]),
         "log" => extend_unique(&mut out, ["--amend"]),
+        "tag" => extend_unique(&mut out, ["-d", "-f"]),
         "pr" if tokens.get(1).map(String::as_str) == Some("new") => {
             extend_unique(&mut out, ["--from", "--to"]);
         }
@@ -289,6 +303,14 @@ fn completion_candidates(app: Option<&App>, words: &[String]) -> Vec<String> {
                     out.extend(task_candidates(app));
                 }
                 Some("log") if tokens.len() == 1 => {
+                    out.extend(project_candidates(app));
+                    out.extend(task_candidates(app));
+                }
+                // A card to list or to tag; after a flag, a name in use first.
+                Some("tag") if tokens.len() == 2 && tokens[1].starts_with('-') => {
+                    out.extend(tag_candidates(app));
+                }
+                Some("tag") if tokens.len() <= 3 => {
                     out.extend(project_candidates(app));
                     out.extend(task_candidates(app));
                 }
@@ -484,9 +506,12 @@ Usage:
   lun task complete|reopen|archive|unarchive <task>   Update task lifecycle (archive hides a task; unarchive restores it; `task ls --all` lists archived)
   lun log <project|task> [-N] [--oneline] [--json] [--since ID]   History of one project/task, newest first (-N: only the N newest)
   lun log -N | HEAD~N [--oneline]   N newest entries / the Nth-newest entry across everything
-  lun log <hash> [--old-notes]   One entry by the (a1b2c3d) after its message; shows the notes diff it recorded, or with --old-notes just the notes as they were before it
+  lun log <hash|tag> [--old-notes]   One entry by the (a1b2c3d) after its message, or by its tag; shows the notes diff it recorded, or with --old-notes just the notes as they were before it
   lun log <project|task> -m \"<message>\"   Write a commit-style entry (line breaks kept; repeat -m for paragraphs)
   lun log <hash> --amend -m \"<message>\"   Reword one entry (same hash and time; the first wording stays on record)
+  lun tag [<project|task>]   List tags, newest entry first: name, hash, card, message
+  lun tag [-f] <name> <hash|project|task>   Name a log entry, like `git tag` (project/task: its newest entry; one use per card, -f moves it)
+  lun tag -d <name> [<hash|project|task>]   Delete a tag; the entry stays (say where when several cards use the name)
   lun grep \"<text>\"         Search project/task fields and commit text
   lun attach <task|project> <key|title> /path/to/file   Attach a file
   lun attach ls <task|project> <key|title>   List attachments
@@ -735,11 +760,13 @@ pub fn short_hash(hash: &str) -> Option<&str> {
 
 /// ` (a1b2c3d)`: appended to a log entry's commit message in every log view,
 /// so any line can be handed to `lun log <hash>`. Empty when there is no hash.
-/// An amended entry reads ` (a1b2c3d, edited)`.
+/// An amended entry reads ` (a1b2c3d, edited)`, a tagged one
+/// ` (a1b2c3d, tag: v1)`.
 pub fn hash_tag(entry: &LogEntry) -> String {
     let edited = if entry.original.is_some() { ", edited" } else { "" };
+    let tags: String = entry.tags.iter().map(|t| format!(", tag: {t}")).collect();
     match short_hash(&entry.hash) {
-        Some(h) => format!(" ({h}{edited})"),
+        Some(h) => format!(" ({h}{edited}{tags})"),
         None => String::new(),
     }
 }
@@ -1704,8 +1731,18 @@ pub fn log_command(app: &App, args: &[String]) -> Result<String> {
         return log_head_n(app, n, oneline);
     }
 
-    // Regular entity query
-    log_view(app, first, oneline)
+    // Regular entity query. A name that is no project or task may be a tag,
+    // which opens its entry like `git show <tag>`.
+    match log_view(app, first, oneline) {
+        Err(unknown) if unknown.kind() == "not-found" => {
+            match tagged_entry(&app.lun, first, app.lun.list_all_logs()?) {
+                Ok(entry) => log_show_entry(app, &entry, false),
+                Err(e) if e.kind() == "not-found" => Err(unknown),
+                Err(e) => Err(e),
+            }
+        }
+        shown => shown,
+    }
 }
 
 /// `lun log <hash>`: the entry in full, plus the notes diff it recorded (if
@@ -1869,6 +1906,131 @@ fn log_amend(app: &App, args: &[String]) -> Result<String> {
         return Ok(format!("Log {short} on {key} already reads that way; nothing written."));
     }
     Ok(echo_message(format!("Log {short} on {key} now reads:"), &entry.message))
+}
+
+/// `lun tag`: names for log entries, the way `git tag` names commits.
+///
+/// - `lun tag [<project|task>]` lists them, newest entry first;
+/// - `lun tag [-f] <name> <hash|project|task>` names an entry (a project or
+///   task stands for the newest one `lun log` shows for it); `-f` moves a name
+///   the card already uses;
+/// - `lun tag -d <name> [<hash|project|task>]` takes a name off.
+pub fn tag_command(app: &App, args: &[String]) -> Result<String> {
+    let lun = &app.lun;
+    let (mut force, mut delete) = (false, false);
+    let mut words: Vec<&str> = Vec::new();
+    for arg in args {
+        match arg.as_str() {
+            "-f" | "--force" => force = true,
+            "-d" | "--delete" => delete = true,
+            flag if flag.starts_with('-') => {
+                return Err(DbError::new("usage", format!("unexpected flag '{flag}' for lun tag")))
+            }
+            word => words.push(word),
+        }
+    }
+    let place = |e: &LogEntry| -> Result<(String, String)> {
+        let key = lun.entity_key(&e.entity_type, e.entity_id)?;
+        Ok((short_hash(&e.hash).unwrap_or("").to_string(), key))
+    };
+    match (delete, force, words.as_slice()) {
+        (false, false, []) => tag_list(lun, lun.list_all_logs()?),
+        (false, false, [card]) => match entries_named(lun, card) {
+            Ok(entries) => tag_list(lun, entries),
+            // `git tag v1` tags HEAD; lun has no current card to take it from.
+            Err(e) if e.kind() == "not-found" => Err(DbError::new(
+                "not-found",
+                format!("no project or task '{card}' to list; to add a tag: lun tag {card} <hash|project|task>"),
+            )),
+            Err(e) => Err(e),
+        },
+        (false, _, [name, target]) => {
+            let entry = entries_named(lun, target)?.into_iter().next().ok_or_else(|| {
+                DbError::new("not-found", format!("'{target}' has no log entry to tag"))
+            })?;
+            let from = lun.tag_log(&entry, name, force, None).map_err(|e| match e.kind() {
+                "invalid" => DbError::new("invalid", format!("{} (lun tag -f moves it)", e.message())),
+                _ => e,
+            })?;
+            let (hash, key) = place(&entry)?;
+            let was = match &from {
+                Some(old) => format!(" (was on {})", place(old)?.0),
+                None => String::new(),
+            };
+            let message = entry.message.lines().next().unwrap_or("");
+            Ok(format!("Tagged {hash} on {key} as '{name}'{was}: {message}"))
+        }
+        (true, false, [name]) | (true, false, [name, _]) => {
+            let entries = match words.get(1) {
+                Some(target) => entries_named(lun, target)?,
+                None => lun.list_all_logs()?,
+            };
+            let entry = tagged_entry(lun, name, entries)?;
+            lun.untag_log(&entry, name, None)?;
+            let (hash, key) = place(&entry)?;
+            Ok(format!("Deleted tag '{name}' (was on {hash} of {key})"))
+        }
+        _ => Err(DbError::new(
+            "usage",
+            "expected: lun tag [<project|task>] | lun tag [-f] <name> <hash|project|task> | lun tag -d <name> [<hash|project|task>]",
+        )),
+    }
+}
+
+/// The log entries `query` names: one by its hash, or the history `lun log`
+/// shows for a project or task, newest first.
+fn entries_named(lun: &Lun, query: &str) -> Result<Vec<LogEntry>> {
+    if query.len() >= 4 && query.chars().all(|c| c.is_ascii_hexdigit()) {
+        match lun.log_by_hash(query) {
+            Err(e) if e.kind() == "not-found" => {}
+            found => return found.map(|e| vec![e]),
+        }
+    }
+    match resolve_entity(lun, query)? {
+        Entity::Project(p) => lun.project_logs(p.id),
+        Entity::Task(t) => lun.task_logs(t.id),
+    }
+}
+
+/// The one entry of `entries` that holds the tag `name`. Cards can share a
+/// name, so more than one is an error that lists them, not a guess.
+fn tagged_entry(lun: &Lun, name: &str, mut entries: Vec<LogEntry>) -> Result<LogEntry> {
+    entries.retain(|e| e.tags.iter().any(|t| t == name));
+    match entries.len() {
+        0 => Err(DbError::new("not-found", format!("no tag '{name}' (see `lun tag`)"))),
+        1 => Ok(entries.remove(0)),
+        n => {
+            let mut places = Vec::new();
+            for e in &entries {
+                let key = lun.entity_key(&e.entity_type, e.entity_id)?;
+                places.push(format!("{} on {key}", short_hash(&e.hash).unwrap_or("")));
+            }
+            Err(DbError::new(
+                "ambiguous",
+                format!("{n} cards have a tag '{name}', so use the hash: {}", places.join(", ")),
+            ))
+        }
+    }
+}
+
+/// One row per tag: name, hash, card, date and the message's first line.
+fn tag_list(lun: &Lun, entries: Vec<LogEntry>) -> Result<String> {
+    let mut rows = Vec::new();
+    for e in &entries {
+        for name in &e.tags {
+            rows.push(vec![
+                name.clone(),
+                short_hash(&e.hash).unwrap_or("").to_string(),
+                lun.entity_key(&e.entity_type, e.entity_id)?,
+                display_ts(&e.timestamp),
+                e.message.lines().next().unwrap_or("").to_string(),
+            ]);
+        }
+    }
+    if rows.is_empty() {
+        return Ok("No tags yet. Add one: lun tag <name> <hash|project|task>".to_string());
+    }
+    Ok(render_table(&["Tag", "Hash", "Card", "Date", "Message"], &rows))
 }
 
 /// `lun log <project|task>` — commit-style history, newest first.
@@ -4060,6 +4222,7 @@ pub fn run_result_in_reader(
             )),
         },
         Some("log") => log_command(app, &args[1..]),
+        Some("tag") => tag_command(app, &args[1..]),
         Some("grep") => match args.get(1) {
             Some(q) => grep_view(app, q),
             None => Err(DbError::new("usage", "expected: lun grep <text>")),

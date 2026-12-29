@@ -98,7 +98,7 @@ lun log T-014 --oneline             # every entry of one task, one line each
 lun log P-002 -5                    # 5 newest entries for a project (incl. its tasks)
 lun log -5 --oneline                # 5 newest entries anywhere on the board
 lun log HEAD~1                      # the 2nd-newest entry anywhere (HEAD~0 = newest)
-lun log --since 120 --oneline       # only entries with id > 120, anywhere (poll for new ones; an --amend is not new)
+lun log --since 120 --oneline       # only entries with id > 120, anywhere (poll for new ones; an --amend or a tag is not new)
 lun log T-014 --since 120 --json    # same for one entity, JSON (id, entity, user, action, message, details)
 lun grep "latency"              # find tasks and commits by text
 ```
@@ -139,6 +139,7 @@ lun task edit T-014,T-015 --labels pr-open-needs-review --priority high
 lun log T-014 -m "jobs 4812331-2 submitted"
 lun log T-014 -m $'jobs submitted\n\n- 4812331-2 on gpu\n- 4812331-3 queued'
 lun log a1b2c3d --amend -m "jobs 4812331-2 and -3 submitted"   # edit an entry: same hash, first wording kept
+lun tag submitted T-014                                        # tag its newest entry (or a hash): the card's front shows it
 
 # Links and PR records (these read a commit message from stdin: close it)
 lun link task T-014 "PR #12" "https://github.com/me/repo/pull/12" </dev/null
