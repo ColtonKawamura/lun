@@ -125,9 +125,12 @@ impl TuiData {
             .collect()
     }
 
-    /// The task's most recent log entry (the card's commit preview).
-    pub fn last_log_for_task(&self, task_id: i64) -> Option<&LogEntry> {
-        self.logs.iter().find(|e| e.entity_id == task_id)
+    /// The log entry a card shows: the task's newest tagged one, or its newest
+    /// when none is tagged (`Lun::last_commit_messages` for the web board).
+    pub fn card_log_for_task(&self, task_id: i64) -> Option<&LogEntry> {
+        let mut logs = self.logs.iter().filter(|e| e.entity_id == task_id);
+        let newest = logs.clone().next();
+        logs.find(|e| !e.tags.is_empty()).or(newest)
     }
 
     /// The project a task belongs to, if any.

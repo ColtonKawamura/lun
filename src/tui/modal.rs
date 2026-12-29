@@ -518,13 +518,23 @@ fn paint_row(
                         .add_modifier(Modifier::BOLD),
                 );
                 let first = e.message.lines().next().unwrap_or("").trim();
+                let tags = e.tags.join(" ");
                 put(
                     buf,
                     body,
                     x + 20,
                     y,
-                    &truncate(first, width.saturating_sub(21)),
+                    &truncate(format!("{tags} {first}").trim(), width.saturating_sub(21)),
                     Style::default().fg(t::TEXT).bg(bg),
+                );
+                // The tags again, over the start of that line, in their orange.
+                put(
+                    buf,
+                    body,
+                    x + 20,
+                    y,
+                    &truncate(&tags, width.saturating_sub(21)),
+                    Style::default().fg(t::TAG).bg(bg),
                 );
             }
         }

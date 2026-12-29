@@ -231,6 +231,8 @@ pub struct CardContent {
     pub title: Vec<String>,
     pub link: Option<String>,
     pub preview: Vec<String>,
+    /// Width of the tag names that start the preview, painted in orange.
+    pub preview_tags: u16,
     /// Meta items already wrapped into rows that fit the card.
     pub meta_rows: Vec<Vec<MetaItem>>,
     pub key: String,
@@ -239,8 +241,9 @@ pub struct CardContent {
     pub project: Option<(String, Color)>,
 }
 
-/// Everything a card shows: the title, the first link chip, the newest log
-/// line as a commit preview, and the meta row (key, priority, scope, project).
+/// Everything a card shows: the title, the first link chip, the newest tagged
+/// log line (or the newest one) as a commit preview, and the meta row (key,
+/// priority, scope, project).
 pub fn card_content(app: &App, task: &Task, inner_w: u16) -> CardContent {
     let title = wrap(&task.title, inner_w, 3);
     let mut link = None;
@@ -252,10 +255,13 @@ pub fn card_content(app: &App, task: &Task, inner_w: u16) -> CardContent {
         };
         link = Some(format!("↗ {}", truncate(&label, inner_w.saturating_sub(4))));
     }
-    let preview = match app.data.last_log_for_task(task.id) {
+    let mut preview_tags = 0;
+    let preview = match app.data.card_log_for_task(task.id) {
         Some(entry) => {
             let first = entry.message.lines().next().unwrap_or("").trim();
-            wrap(first, inner_w, 2)
+            let tags = entry.tags.join(" ");
+            preview_tags = str_width(&tags) as u16;
+            wrap(format!("{tags} {first}").trim(), inner_w, 2)
         }
         None => Vec::new(),
     };
@@ -312,6 +318,7 @@ pub fn card_content(app: &App, task: &Task, inner_w: u16) -> CardContent {
         title,
         link,
         preview,
+        preview_tags,
         meta_rows,
         key: task.task_key.clone(),
         priority: task.priority.clone(),
@@ -1136,7 +1143,7 @@ fn paint_card_row(
         cursor += 1;
     }
     // Commit preview.
-    for preview_line in &content.preview {
+    for (i, preview_line) in content.preview.iter().enumerate() {
         if cursor == line {
             put(
                 buf,
@@ -1146,6 +1153,11 @@ fn paint_card_row(
                 &truncate(preview_line, width),
                 Style::default().fg(t::MUTED).bg(bg),
             );
+            if i == 0 {
+                for tx in x..x + content.preview_tags.min(width) {
+                    buf.get_mut(tx, y).set_fg(t::TAG);
+                }
+            }
             return;
         }
         cursor += 1;

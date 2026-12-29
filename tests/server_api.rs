@@ -263,6 +263,67 @@ fn a_log_entry_can_be_reworded_from_the_board() {
 }
 
 #[test]
+fn a_log_entry_can_be_tagged_from_the_board() {
+    let (root, addr) = start_board("tag-log");
+    let get = |path: &str| send(addr, "GET", path, &[], b"").text();
+    let new_card = |body: &str| first_string(&json_post(addr, "/api/tasks", body).text(), "task_key");
+    let (key, other) = (new_card("{\"title\":\"mine\"}"), new_card("{\"title\":\"theirs\"}"));
+    let (card, logs) = (format!("/api/tasks/{key}"), format!("/api/tasks/{key}/logs"));
+
+    // `/tag v1` in a log box: the page sends the name beside the message.
+    assert_eq!(json_post(addr, &logs, "{\"message\":\"print it\",\"tag\":\"v1\"}").status, 201);
+    let json = get(&logs);
+    assert!(json.contains("\"tags\":[\"v1\"]") && !json.contains("\"action\":\"TAG\""), "{json}");
+    let hash = first_string(&json, "hash");
+
+    // The card shows the tagged entry and its tag, not the newer one.
+    assert_eq!(json_post(addr, &logs, "{\"message\":\"noise\"}").status, 201);
+    let fronts = get("/api/tasks/commits");
+    assert!(fronts.contains(&format!("\"{key}\":\"print it\"")), "{fronts}");
+    assert!(fronts.contains(&format!("\"tags\":{{\"{key}\":[\"v1\"]}}")), "{fronts}");
+
+    // A name in use, a missing one or an empty message logs nothing.
+    let before = get(&logs);
+    let taken = json_post(addr, &logs, "{\"message\":\"again\",\"tag\":\"v1\"}");
+    assert_eq!(taken.status, 400);
+    assert_eq!(taken.text(), format!("{{\"error\":\"tag 'v1' is already on {}\"}}", &hash[..7]));
+    assert_eq!(json_post(addr, &logs, "{\"message\":\"again\",\"tag\":\"\"}").status, 400);
+    assert_eq!(json_post(addr, &logs, "{\"message\":\"\",\"tag\":\"v2\"}").status, 400);
+    assert_eq!(get(&logs), before);
+
+    // `Space t`: rename, then remove. Another card's path cannot reach the entry.
+    let tag = |path: &str, body: &str| json_post(addr, &format!("{path}/{hash}/tag"), body).status;
+    assert_eq!(tag(&logs, "{\"name\":\"v2\",\"old\":\"v1\"}"), 200);
+    assert!(get(&logs).contains("\"tags\":[\"v2\"]"));
+    assert_eq!(tag(&logs, "{\"name\":\"two words\",\"old\":\"v2\"}"), 400);
+    assert!(get(&logs).contains("\"tags\":[\"v2\"]"), "a refused rename keeps the old name");
+    assert_eq!(tag(&format!("/api/tasks/{other}/logs"), "{\"name\":\"v3\"}"), 404);
+    assert_eq!(tag(&logs, "{\"name\":\"\",\"old\":\"v2\"}"), 200);
+    assert!(!get(&logs).contains("v2"));
+    assert_eq!(tag(&logs, "{\"name\":\"\",\"old\":\"\"}"), 400);
+
+    // `e` with `/tag`: the entry can be named without changing its text.
+    let same = json_post(addr, &format!("{logs}/{hash}"), "{\"message\":\"print it\",\"tag\":\"v4\"}");
+    assert_eq!(same.status, 200);
+    assert!(get(&logs).contains("\"tags\":[\"v4\"]"));
+
+    // The commit-message dialog: the tag goes on the entry the change logs. A
+    // refused name does not undo the change.
+    let moved = json_post(addr, &card, "{\"status\":\"review\",\"message\":\"move\",\"tag\":\"handed-over\"}");
+    assert!(moved.status == 200 && !moved.text().contains("tag_error"), "{}", moved.text());
+    assert!(get("/api/tasks/commits").contains(&format!("\"{key}\":\"move\"")));
+    let refused = json_post(addr, &card, "{\"status\":\"closed\",\"message\":\"done\",\"tag\":\"v4\"}").text();
+    assert!(refused.contains("\"status\":\"closed\""), "{refused}");
+    assert!(refused.contains(&format!("\"tag_error\":\"tag 'v4' is already on {}\"", &hash[..7])), "{refused}");
+    // Nothing changed, so nothing was logged: the last entry is not tagged instead.
+    let idle = json_post(addr, &card, "{\"status\":\"closed\",\"tag\":\"idle\"}").text();
+    assert!(idle.contains("tag_error") && !get(&logs).contains("idle"), "{idle}");
+    let born = new_card("{\"title\":\"new\",\"message\":\"why\",\"tag\":\"start\"}");
+    assert!(get(&format!("/api/tasks/{born}/logs")).contains("\"tags\":[\"start\"]"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
 fn history_entries_are_keyboard_stops_and_e_edits_one() {
     let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
     assert!(
@@ -279,8 +340,8 @@ fn history_entries_are_keyboard_stops_and_e_edits_one() {
         "e edits the entry; Enter stays in the window"
     );
     assert!(
-        html.contains("hash ? `/api/tasks/${key}/logs/${hash}` : `/api/tasks/${key}/logs`"),
-        "the box saves an edit to the entry and a new line to the log"
+        html.contains("const url = `/api/tasks/${key}/logs${hash ? '/' + hash : ''}${old !== null ? '/tag' : ''}`;"),
+        "the box saves an edit to the entry, a tag to the entry's tag and a new line to the log"
     );
     assert!(html.contains("<tr><td>e</td><td>Task window: edit the highlighted History entry"), "help names e");
     assert!(
@@ -288,6 +349,28 @@ fn history_entries_are_keyboard_stops_and_e_edits_one() {
             && html.contains("logEntries()[logIndex]?.querySelector('a.card-ref')"),
         "Cmd+Shift+L opens the card the highlighted entry links"
     );
+}
+
+#[test]
+fn log_tags_are_wired_on_the_page() {
+    // Colton's ask (2026-12-29): the card's front shows its newest tagged
+    // entry, history outlines tagged entries in orange, and a tag is given with
+    // `/tag <name>` while writing or `Space t` on a highlighted entry.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    let style = html.split_once("<style>").and_then(|(_, r)| r.split_once("</style>")).unwrap().0;
+    assert!(style.contains("--tag: #fb923c;"), "the orange, mirrored in src/tui/theme.rs");
+    assert!(
+        css_rules_for(style, ".log-entry.tagged").iter().any(|b| b.contains("border: 1px solid var(--tag);")),
+        "a tagged entry has an orange outline"
+    );
+    assert!(html.contains("msgEl.className = l.tags.length ? 'log-entry tagged' : 'log-entry';"));
+    assert!(html.contains("el.innerHTML = logTagsHtml(tags[key]) + escapeHtml(lastCommits[key]);"));
+    // `/tag` is read in one place for every box that writes a log line.
+    assert_eq!(html.matches("splitTag(").count(), 4, "its definition, the log box, quick log and the commit dialog");
+    assert!(html.contains("if (r) r(value === null ? null : splitTag(value));"));
+    assert!(html.contains("if (leader && e.key === 't' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {"));
+    assert!(html.contains("<tr><td>Space t</td><td>Task window: tag the highlighted History entry"));
+    assert!(html.contains("<tr><td>/tag name</td>"));
 }
 
 #[test]
@@ -473,7 +556,7 @@ fn quick_log_box_takes_newlines_and_grows() {
     assert!(html.contains("function growQuickLogInput()"));
     assert!(html.contains("document.getElementById('quickLogInput').addEventListener('input', growQuickLogInput);"));
     assert!(html.contains("input.style.height = Math.min(input.scrollHeight, 180) + 'px';"));
-    let open = html.find("function openQuickLog(entry)").expect("openQuickLog");
+    let open = html.find("function openQuickLog(entry, tagging)").expect("openQuickLog");
     let open_body = &html[open..open + html[open..].find("\n}").unwrap()];
     assert!(open_body.contains("growQuickLogInput();"), "opening resets the box to fit its (empty) text");
     // The stylesheet sizes the textarea itself, caps it at 180px and scrolls
@@ -669,7 +752,7 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v27';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v28';"), "the page change bumps the sw cache");
 }
 
 #[test]
@@ -795,7 +878,7 @@ fn commit_dialog_is_a_multiline_textarea() {
     // The help overlay says the dialog takes a second line.
     assert!(html.contains("Shift+Enter adds a line</td></tr>"));
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v27';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v28';"), "the page change bumps the sw cache");
 }
 
 #[test]

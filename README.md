@@ -64,7 +64,8 @@ All phases of [docs/plan.md](docs/plan.md) (1–10) are implemented:
 - Switch boards from the web board: `Space c b`, or a click on the directory in the header, lists every board being served on this machine, filters as you type, and `Enter` goes there
 - Web UI notes render live, Obsidian-style: every line shows rendered, and only the line you click into shows raw markdown (`Enter`/`Shift+Enter` for a new line, `Ctrl+Enter` saves)
 - Web log entries link bare URLs (`http(s)`, `mailto:`, `obsidian:`, `file:`): `http(s)` opens in a new tab, app links hand off to the OS, and code stays literal
-- A card shows its task's newest log message in full — wrapped to the card, never clipped — and a multi-line message keeps its paragraph breaks
+- Tag a log entry the way `git tag` names a commit: `lun tag v1 <hash|task>`, `/tag v1` while writing on the web board, or `Space t` on a highlighted History entry. The card's front shows its newest tagged entry, and history outlines the tagged ones in orange
+- A card shows that log message (its newest one when none is tagged) in full — wrapped to the card, never clipped — and a multi-line message keeps its paragraph breaks
 - Edit a past log entry: in the web task window `j`/`k` walk the history and `e` edits the highlighted entry, or `lun log <hash> --amend -m "…"`; the entry keeps its hash and the first wording stays on record
 - Vim keys in the web notes editor (`Space v`): a modal vim layer over the notes lines — `hjkl` `w`/`b`/`e` `0` `^` `$` `gg` `G` `f`/`t` with counts, `d`/`c`/`y` with motions and `dd`/`cc`/`yy`, `x` `D` `C` `s` `r`, `i` `a` `o` `I` `A` `O`, `p`/`P`, text objects (`iw` `aw`, quotes, brackets), visual `v`/`V`, `u`/`Ctrl-r`. Off by default and remembered per browser; the toggle and the mode chip are hidden and the mode is forced off on touch pointers, so phones stay plain
 - Links & attachments (`attach`, `link`, `unlink`, `open-link`, `open-uri`)

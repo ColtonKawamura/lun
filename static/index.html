@@ -28,6 +28,7 @@
   --success: #34d399;
   --warning: #fbbf24;
   --danger: #f87171;
+  --tag: #fb923c;
   /* Task statuses = Colton's Obsidian kanban stages (schema v12). */
   --planning: #60a5fa;
   --in-work: #38bdf8;
@@ -972,6 +973,27 @@ body {
   border-radius: 2px;
   border-bottom-color: transparent;
 }
+/* A tagged entry: an orange box that reaches into the section's side padding,
+   so its text stays in line with the others. */
+.log-entry.tagged {
+  margin: 5px -6px;
+  padding: 7px 5px;
+  border: 1px solid var(--tag);
+  border-radius: 6px;
+}
+.log-entry.tagged.log-active { box-shadow: none; outline-offset: 2px; border-radius: 6px; }
+.log-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  border-radius: 999px;
+  background: rgba(251, 146, 60, 0.12);
+  color: var(--tag);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .log-message { margin-top: 4px; word-break: break-word; }
 .log-message p { margin: 0 0 5px; }
 .log-message p:last-child { margin-bottom: 0; }
@@ -1727,7 +1749,7 @@ a.card-ref:hover { text-decoration: underline solid; }
       </div>
 
       <div class="log-input-row">
-        <textarea id="logMessageInput" rows="1" placeholder="Add a log message (Enter: log, Shift+Enter: new line; markdown, $math$ supported)"></textarea>
+        <textarea id="logMessageInput" rows="1" placeholder="Add a log message (Enter: log, Shift+Enter: new line, /tag name, markdown, $math$)"></textarea>
         <button class="btn" id="addLogBtn">Log</button>
       </div>
 
@@ -1843,7 +1865,7 @@ a.card-ref:hover { text-decoration: underline solid; }
     <h3 id="cmTitle">Commit message</h3>
     <p id="cmSummary"></p>
     <textarea id="commitMsgInput" rows="1" placeholder="Why is it moving?" autocomplete="off" spellcheck="false"></textarea>
-    <p id="commitMsgHint">Text optional; Enter commits, Shift+Enter adds a line; blank logs <code id="cmDefault"></code></p>
+    <p id="commitMsgHint">Text optional; Enter commits, Shift+Enter adds a line, /tag name tags it; blank logs <code id="cmDefault"></code></p>
     <div class="dp-actions">
       <button class="btn btn-secondary" id="cmCancel">Cancel</button>
       <button class="btn" id="cmOk">Move</button>
@@ -1856,7 +1878,7 @@ a.card-ref:hover { text-decoration: underline solid; }
   <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="qlTitle">
     <h3 id="qlTitle">Quick log</h3>
     <p id="qlSummary"></p>
-    <textarea id="quickLogInput" rows="1" placeholder="Add a log entry (Enter: log, Shift+Enter: new line)" autocomplete="off" spellcheck="false"></textarea>
+    <textarea id="quickLogInput" rows="1" placeholder="Add a log entry (Enter: log, Shift+Enter: new line, /tag name: tag it)" autocomplete="off" spellcheck="false"></textarea>
     <p class="dp-err" id="qlError"></p>
     <div class="dp-actions">
       <button class="btn btn-secondary" id="qlCancel">Cancel</button>
@@ -1894,6 +1916,8 @@ a.card-ref:hover { text-decoration: underline solid; }
       <tr><td>Space c b</td><td>Switch board (or click the directory in the header) — every board being served on this machine, filters as you type</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>e</td><td>Task window: edit the highlighted History entry — j / k walk the entries, newest first (Enter saves, Shift+Enter adds a line)</td></tr>
+      <tr><td>Space t</td><td>Task window: tag the highlighted History entry, or rename its tag (blank removes it). The card's front shows its newest tagged entry</td></tr>
+      <tr><td>/tag name</td><td>In the log box, quick log or commit message: tag the entry you are writing</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
       <tr><td>Space v</td><td>Toggle vim keys in the notes editor (off by default; remembered per browser; desktop only, hidden on touch)</td></tr>
@@ -1964,7 +1988,8 @@ let leaderL = false; // Space l is waiting for the second l (<leader>l l opens t
 // The quick log pop-up (<leader>l l): the card it writes to, and what had
 // focus before it opened (focus goes back there when it closes).
 let quickLogKey = null;
-let quickLogHash = null; // set while the box is rewording a History entry
+let quickLogHash = null; // set while the box is rewording or tagging a History entry
+let quickLogTag = null;  // set while it is tagging: the tag the entry has now, '' for none
 let quickLogPrevFocus = null;
 // The open finder: 'title' (Space f f), 'text' (Space f g) or 'board' (Space
 // c b). `finderItems` holds the rows on screen: title mode wraps {task, score,
@@ -2422,7 +2447,7 @@ async function updateTaskOnServer(key, updates) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(updates)
     });
-    return await res.json();
+    return warnTagRefused(await res.json());
   } catch(e) {
     console.error('Failed to update task:', e);
     return null;
@@ -2436,11 +2461,23 @@ async function createTaskOnServer(data) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(data)
     });
-    return await res.json();
+    return warnTagRefused(await res.json());
   } catch(e) {
     console.error('Failed to create task:', e);
     return null;
   }
+}
+
+// A card change is saved even when the `/tag` in its commit message is refused.
+function warnTagRefused(saved) {
+  if (saved && saved.tag_error) alert(`Saved, but not tagged: ${saved.tag_error}`);
+  return saved;
+}
+
+// The reason in a failed reply, without the JSON around it.
+async function apiError(res) {
+  const body = await res.text();
+  try { return JSON.parse(body).error || body; } catch (e) { return body; }
 }
 
 // Populate filters
@@ -2608,8 +2645,9 @@ function cardHtml(t) {
   </div>`;
 }
 
-// Card commit previews: one request for the whole board (the server answers
-// with {task_key: newest log message}), not one request per card.
+// Card commit previews: one request for the whole board, not one per card. The
+// server answers {task_key: message} with each card's newest tagged entry, or
+// its newest entry when none is tagged, and those tags under `tags`.
 let lastCommits = {};
 
 async function loadCommitPreviews() {
@@ -2623,9 +2661,15 @@ async function loadCommitPreviews() {
 }
 
 function applyCommitPreviews() {
+  const tags = lastCommits.tags || {};
   document.querySelectorAll('.commit-preview').forEach(el => {
-    el.textContent = lastCommits[el.dataset.commitFor] || '';
+    const key = el.dataset.commitFor;
+    el.innerHTML = logTagsHtml(tags[key]) + escapeHtml(lastCommits[key]);
   });
+}
+
+function logTagsHtml(names) {
+  return (names || []).map(name => `<span class="log-tag">${escapeHtml(name)}</span> `).join('');
 }
 
 // --- Live board -----------------------------------------------------------
@@ -3370,8 +3414,8 @@ async function commitNewCardNow() {
   const defaultMsg = `add task "${title}" to ${project ? project.name : 'Unassigned'}`;
   const message = await askCreateMessage(title, defaultMsg);
   if (message === null) return;   // cancelled: the form stays as it was
-  const text = String(message || '').trim();
-  const data = {title, status, priority, message: text || defaultMsg};
+  const {text, tag} = message;
+  const data = {title, status, priority, message: text || defaultMsg, tag};
   if (projectId) data.project_id = projectId;
   if (scope) data.scope = scope;
   if (assignee) data.assignee = assignee;
@@ -3511,7 +3555,7 @@ async function loadTaskDetails(key) {
     document.getElementById('logsSection').style.display = logs.length ? 'block' : 'none';
     document.getElementById('logsList').innerHTML = logs.map(l => {
       const msgEl = document.createElement('div');
-      msgEl.className = 'log-entry';
+      msgEl.className = l.tags.length ? 'log-entry tagged' : 'log-entry';
       // Short hash next to the action, like a git SHA: `lun log <hash>` shows
       // the diff. It stays out of the message so a multi-line body can't
       // swallow it.
@@ -3520,7 +3564,7 @@ async function loadTaskDetails(key) {
         : '';
       const edited = l.original != null ? ' <span class="log-edited">edited</span>' : '';
       msgEl.innerHTML = `<span class="log-time">${l.timestamp}</span>
-        <span class="log-action ${l.action}">${l.action}</span>${hash}${edited}
+        <span class="log-action ${l.action}">${l.action}</span>${hash}${edited} ${logTagsHtml(l.tags)}
         <div class="log-message"></div>`;
       const msgSpan = msgEl.querySelector('.log-message');
       // The server renders the message's markdown: paragraphs, bullets and
@@ -3600,8 +3644,9 @@ async function saveModal() {
   if (what.length) {
     const message = await askEditMessage(editingTask, what);
     if (message === null) return;
-    const text = String(message || '').trim();
+    const {text, tag} = message;
     updates.message = text || what.join('; ');
+    updates.tag = tag;
   }
 
   await updateTaskOnServer(editingTask, updates);
@@ -3619,19 +3664,32 @@ function growLogInput() {
   input.style.height = Math.min(input.scrollHeight, 180) + 'px';
 }
 
+// `/tag <name>` typed anywhere in a log or commit-message box names the entry
+// being written and is taken out of its text. `tag` is null without one, and ''
+// when the name is missing, which the server refuses like any other bad name.
+// In backticks it stays plain text.
+function splitTag(typed) {
+  const names = [];
+  const text = typed.replace(/(?:^|\s)\/tag(?:[ \t]+(\S+))?(?=\s|$)/gi, (m, name) => {
+    names.push(name || '');
+    return '';
+  }).trim();
+  return {text, tag: names.length ? names.join(' ') : null};
+}
+
 async function addLogMessage() {
   if (!editingTask) return;
   const input = document.getElementById('logMessageInput');
-  const message = input.value.trim();
-  if (!message) return;
+  if (!input.value.trim()) return;
+  const {text: message, tag} = splitTag(input.value);
   
   try {
     const res = await fetch(`/api/tasks/${editingTask}/logs`, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({message})
+      body: JSON.stringify({message, tag})
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw new Error(await apiError(res));
     input.value = '';
     hashDismissed = null;  // the box was cleared: the next `#` is a new word
     growLogInput();
@@ -3649,7 +3707,8 @@ async function addLogMessage() {
 // writes nothing. The dialog's branch at the top of handleKeyboard owns Enter,
 // Shift+Enter, Esc and Tab while it is open. `e` on a History entry opens the
 // same box pre-filled (openLogEdit); Enter then posts the new text to
-// POST /api/tasks/{key}/logs/{hash}.
+// POST /api/tasks/{key}/logs/{hash}. <leader>t there opens it for the entry's
+// tag (openLogTag), which goes to POST /api/tasks/{key}/logs/{hash}/tag.
 function growQuickLogInput() {
   const input = document.getElementById('quickLogInput');
   if (!input) return;
@@ -3662,8 +3721,18 @@ function openLogEdit() {
   if (entry && editingTask) openQuickLog(entry);
 }
 
-// `entry` is the History entry being reworded; without one, a new log line.
-function openQuickLog(entry) {
+// <leader>t: name the highlighted History entry. On a tagged one the box holds
+// its tag, to rename it or, left blank, to remove it.
+function openLogTag() {
+  const onEntry = editingTask && modalFields[modalFieldIndex] === 'logsSection';
+  const entry = onEntry ? modalLogs[logIndex] : null;
+  if (entry) openQuickLog(entry, true);
+  else showCopyToast('Highlight a History entry to tag it');
+}
+
+// `entry` is the History entry being reworded, or with `tagging` the one being
+// tagged; without one, a new log line.
+function openQuickLog(entry, tagging) {
   // In the task window the open task is the one being logged, even if a board
   // key that fell through behind the window moved activeCard.
   const inModal = document.getElementById('modalOverlay').classList.contains('active');
@@ -3672,20 +3741,24 @@ function openQuickLog(entry) {
   const task = tasks.find(t => t.task_key === key);
   quickLogKey = key;
   quickLogHash = entry ? entry.hash : null;
+  quickLogTag = tagging ? entry.tags[entry.tags.length - 1] || '' : null;
   quickLogPrevFocus = document.activeElement;
-  document.getElementById('qlTitle').textContent = entry ? `Edit log ${entry.hash.slice(0, 7)}` : 'Quick log';
-  document.getElementById('qlOk').textContent = entry ? 'Save' : 'Log';
-  document.getElementById('qlSummary').textContent = task ? `${key} — ${task.title}` : key;
+  document.getElementById('qlTitle').textContent = entry ? `${tagging ? 'Tag' : 'Edit'} log ${entry.hash.slice(0, 7)}` : 'Quick log';
+  document.getElementById('qlOk').textContent = tagging ? 'Tag' : entry ? 'Save' : 'Log';
+  document.getElementById('qlSummary').textContent = tagging ? entry.message.split('\n')[0] : task ? `${key} — ${task.title}` : key;
   document.getElementById('qlError').textContent = '';
   const input = document.getElementById('quickLogInput');
-  input.value = entry ? entry.message : '';
-  input.placeholder = entry
+  input.value = tagging ? quickLogTag : entry ? entry.message : '';
+  input.placeholder = tagging
+    ? (quickLogTag ? `Blank removes the tag ${quickLogTag}` : 'Tag name, one word (Enter: tag it)')
+    : entry
     ? 'New text (Enter: save, Shift+Enter: new line)'
-    : 'Add a log entry (Enter: log, Shift+Enter: new line)';
+    : 'Add a log entry (Enter: log, Shift+Enter: new line, /tag name: tag it)';
   document.getElementById('quickLogOverlay').classList.add('active');
   growQuickLogInput();
   input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
+  // A tag is replaced as a whole, so typing starts over; text goes on.
+  input.setSelectionRange(tagging ? 0 : input.value.length, input.value.length);
   input.scrollTop = input.scrollHeight;
 }
 
@@ -3697,6 +3770,7 @@ function closeQuickLog() {
   const key = quickLogKey;
   quickLogKey = null;
   quickLogHash = null;
+  quickLogTag = null;
   quickLogPrevFocus = null;
   // A live refresh can replace the card under the focus while the dialog is
   // open, so fall back to the card's key when the old element is gone.
@@ -3708,19 +3782,23 @@ function closeQuickLog() {
 async function submitQuickLog() {
   const key = quickLogKey;
   if (!key) return;
-  const input = document.getElementById('quickLogInput');
-  const message = input.value.trim();
-  if (!message) return; // blank: nothing to log; the box stays open
+  const typed = document.getElementById('quickLogInput').value.trim();
   const hash = quickLogHash;
+  const old = quickLogTag;
+  if (!typed && !old) return; // blank: nothing to log; the box stays open
+  const {text: message, tag} = splitTag(typed);
+  const url = `/api/tasks/${key}/logs${hash ? '/' + hash : ''}${old !== null ? '/tag' : ''}`;
   try {
-    const res = await fetch(hash ? `/api/tasks/${key}/logs/${hash}` : `/api/tasks/${key}/logs`, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({message})
+      body: JSON.stringify(old !== null ? {name: typed, old} : {message, tag})
     });
-    if (!res.ok) throw new Error(await res.text());
+    if (!res.ok) throw new Error(await apiError(res));
     closeQuickLog();
-    showCopyToast(hash ? `Saved log ${hash.slice(0, 7)}` : 'Logged ' + key);
+    showCopyToast(old !== null
+      ? (typed ? `Tagged ${hash.slice(0, 7)} ${typed}` : `Removed tag ${old}`)
+      : hash ? `Saved log ${hash.slice(0, 7)}` : 'Logged ' + key);
     loadTasks().then(render);
     // The task window's History reloads too when it shows the same card; a
     // reworded entry may have changed height, so keep it in view.
@@ -4057,6 +4135,7 @@ function hashField() {
 
 function hashQueryFor(el) {
   if (!el || el.selectionStart !== el.selectionEnd) return null;
+  if (quickLogTag !== null) return null; // a tag's name links no card
   const before = el.value.slice(0, el.selectionStart);
   if (before.endsWith('##')) return null;
   const m = /(^|\s)#([A-Za-z0-9-]*)$/.exec(before);
@@ -6277,6 +6356,15 @@ function handleKeyboard(e) {
     return;
   }
 
+  // <leader>t tags the highlighted History entry (Space then t).
+  if (leader && e.key === 't' && !e.ctrlKey && !e.metaKey && !e.altKey && !isInputFocused()) {
+    e.preventDefault();
+    leader = false;
+    if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
+    openLogTag();
+    return;
+  }
+
   // Don't handle other keys when typing in inputs
   if (isInputFocused()) return;
 
@@ -6575,8 +6663,8 @@ function growCommitMsgInput() {
 }
 
 // The one Commit message dialog all the prompts share (status move, card-edit
-// save, a new card's first log). Resolves with the typed text ('' is allowed
-// and means "use the default") or null when cancelled.
+// save, a new card's first log). Resolves with the typed {text, tag} (see
+// splitTag; an empty text means "use the default") or null when cancelled.
 function openCommitDialog(key, opts) {
   // One dialog at a time: a second prompt asking while another dialog is open
   // (the drop animation finishing under a key move) cancels the earlier one
@@ -6650,7 +6738,7 @@ function resolveCommitMsg(value) {
   let target = prev && prev !== document.body && document.contains(prev) ? prev : null;
   if (!target && prevKey) target = document.querySelector(`.card[data-key="${prevKey}"]`);
   if (target && target.focus) target.focus({ preventScroll: true });
-  if (r) r(value);
+  if (r) r(value === null ? null : splitTag(value));
 }
 
 // The body a status move sends: always the status, plus the composed log
@@ -6658,8 +6746,8 @@ function resolveCommitMsg(value) {
 async function statusUpdateWithMessage(key, to) {
   const reason = await askCommitMessage(key, to);
   if (reason === null) return null;
-  const text = String(reason || '').trim();
-  const body = { status: to };
+  const { text, tag } = reason;
+  const body = { status: to, tag };
   if (text) body.message = statusMoveMessage(to, text);
   return body;
 }

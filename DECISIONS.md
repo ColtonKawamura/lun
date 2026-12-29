@@ -476,3 +476,12 @@ Sources: `README.md`, the `docs/` files, code comments and headers, and commit m
     - Why: Colton, 2026-12-29: "make so that when I highlight the lun log entry when I do command+shift+l it opens the linked card".
     - Rejected: a picker for entries that name several cards, and falling back to a web URL in the entry (neither was asked for).
     - Source: `static/index.html` (`handleKeyboard` Cmd+Shift+L branch, `openCurrentLogCard`), `static/sw.js` cache `lun-v27`; `tests/server_api.rs` `history_entries_are_keyboard_stops_and_e_edits_one`; `SPEC.md` R33.
+
+## Log entries can be tagged
+
+90. **A tag is a `TAG` row that names an entry's hash, and a card's front shows its newest tagged entry.** `lun tag <name> <hash|project|task>`, `/tag <name>` in the web board's log boxes and `Space t` on a History entry all write that row (`message` the name, `details` `{"tags":"<hash>"}`); `UNTAG` takes a name off. The newest row for a name decides where it is on that card, so `-f` is one more `TAG` row. Readers hide both, like `AMEND` (#84), and show the names on the entry. "Newest tagged" goes by the entry's place in history, not by when the tag was added, and a card with no tag still shows its newest entry.
+    - Why: Colton, 2026-12-29: "I want to be able to tag a lun log commit / build the CLI first, much like how git does it / But then on the web UI I want the front of the card to show the most recent tagged commit rather than last lun log", with an orange outline on tagged entries in History, `/tag <tag-name>` while writing, and `<leader>t` on a highlighted entry.
+    - Names are unique per card, not per board: a git repository is one history, and so is a card, so two cards can both have a `v1`. `lun log v1` and `lun tag -d v1` then ask for the hash instead of guessing.
+    - `lun tag v1` alone is an error, where `git tag v1` tags `HEAD`: lun has no current card.
+    - Rejected: a `tags` table (a migration, after which an older `lun` refuses to open the board; #84 made the same choice); a blank card front when nothing is tagged (most cards would lose their text); adding tags in the TUI (not asked for; it shows them).
+    - Source: `src/db.rs` (`tag_log`, `untag_log`, `card_tags`, `hidden_actions!`, `live_tag!`, `entry_tags!`, `newest_tagged!`), `src/cli.rs` (`tag_command`), `src/server.rs` (`tag_task_log`, `tagged_reply`), `static/index.html` (`splitTag`, `openLogTag`, `logTagsHtml`), `static/sw.js` cache `lun-v28`; `tests/log_tags.rs`, `tests/server_api.rs`; `SPEC.md` R34, R43.

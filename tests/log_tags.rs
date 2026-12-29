@@ -3,6 +3,7 @@
 //! name on that entry. Names are unique per card, like git's per repository.
 
 use lun::cli::{complete_output, help_text, run_result_in_reader, App as CliApp};
+use lun::tui::{app::App as Tui, buffer::Buffer, data, layout::Rect, render, theme};
 use lun::{Lun, LogEntry, ProjectSpec, TaskSpec};
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -327,5 +328,45 @@ fn help_and_completion_know_tag() {
         assert_eq!(complete(&["tag", flag, ""]), ["v1"]);
         assert!(complete(&["tag", flag, "v1", ""]).contains(&task.task_key));
     }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Paint one TUI frame: its text, and the text of the cells in the tag color.
+fn frame(app: &mut Tui) -> (String, String) {
+    let area = Rect::new(0, 0, 200, 40);
+    app.update_layout(area);
+    let mut buf = Buffer::empty(area);
+    render::paint(&mut buf, area, app);
+    let (mut text, mut orange) = (String::new(), String::new());
+    for y in 0..area.height {
+        for x in 0..area.width {
+            let cell = buf.get(x, y);
+            text.push_str(cell.symbol());
+            if cell.fg == theme::TAG {
+                orange.push_str(cell.symbol());
+            }
+        }
+        text.push('\n');
+    }
+    (text, orange)
+}
+
+#[test]
+fn the_tui_shows_the_tagged_entry_on_the_card_and_in_history() {
+    let (root, lun, _project, task) = board("tui");
+    let entry = say(&lun, &task, "print it");
+    say(&lun, &task, "noise");
+    lun.tag_log(&entry, "v1", false, None).unwrap();
+    let snapshot = data::load(&lun, "0", "repo", "main".into(), None).unwrap();
+    let mut app = Tui::with_store(snapshot, root.clone(), lun);
+
+    let (text, orange) = frame(&mut app);
+    assert!(text.contains("v1 print it") && !text.contains("noise"), "{text}");
+    assert_eq!(orange, "v1", "only the name is orange:\n{text}");
+
+    app.open_modal_key(&task.task_key);
+    let (text, orange) = frame(&mut app);
+    assert!(text.contains("v1 print it") && text.contains("noise"), "{text}");
+    assert_eq!(orange, "v1v1", "the card behind the window, then its history row:\n{text}");
     let _ = std::fs::remove_dir_all(&root);
 }

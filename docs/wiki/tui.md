@@ -26,9 +26,10 @@ All Projects
  j/k move  h/l columns  space h/l status  space d close  u undo  Enter detail …
 ```
 
-- Cards show the title, the first link, the newest log line as a commit
-  preview, and the key / priority / scope / project badges, wrapped to the
-  column width.
+- Cards show the title, the first link, the newest tagged log line as a commit
+  preview (the newest line when none is tagged), and the key / priority / scope
+  / project badges, wrapped to the column width. Tag names are orange, here and
+  in the task window's history; `lun tag` or the web board adds them.
 - **All Projects** is the default; `g p` (or clicking the ▾ chip) picks one
   project. `Board` / `List` (`g b` / `g l`) switch views.
 - The board refreshes itself: a write from the CLI or the web board appears

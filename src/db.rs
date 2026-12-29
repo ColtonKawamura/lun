@@ -107,10 +107,8 @@ fn check_tag_name(name: &str) -> Result<()> {
     {
         return Ok(());
     }
-    Err(DbError::new(
-        "usage",
-        format!("'{name}' is not a tag name (one word of letters, digits and - _ . /)"),
-    ))
+    let what = if name.is_empty() { "a tag needs a name".to_string() } else { format!("'{name}' is not a tag name") };
+    Err(DbError::new("usage", format!("{what} (one word of letters, digits and - _ . /)")))
 }
 
 /// SQL: the actions of rows that change how an earlier entry reads. They are

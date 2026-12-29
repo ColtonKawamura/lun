@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::db::{Attachment, LinkTarget, LogEntry, Lun, ProjectSpec, TaskListSpec, TaskSort, TaskSpec, TaskUpdateSpec};
+use crate::db::{Attachment, DbError, LinkTarget, LogEntry, Lun, ProjectSpec, Task, TaskListSpec, TaskSort, TaskSpec, TaskUpdateSpec};
 use crate::http::json_in::{self, Field, Rejection, Schema, Ty};
 use crate::http::mime;
 use crate::http::multipart::{self, Multipart};
@@ -237,6 +237,7 @@ fn build_router() -> Router<Handler> {
         ("/api/tasks/{key}/logs", "GET", task_logs as Handler),
         ("/api/tasks/{key}/logs", "POST", add_task_log as Handler),
         ("/api/tasks/{key}/logs/{hash}", "POST", amend_task_log as Handler),
+        ("/api/tasks/{key}/logs/{hash}/tag", "POST", tag_task_log as Handler),
         ("/api/tasks/{key}/diffs", "GET", task_diffs as Handler),
         ("/api/projects/{key}/logs", "GET", project_logs as Handler),
         ("/api/projects/{key}/logs", "POST", add_project_log as Handler),
@@ -565,6 +566,7 @@ static CREATE_TASK: Schema = Schema {
         Field { name: "scope", required: false, ty: Ty::OptStr },
         Field { name: "labels", required: false, ty: Ty::OptStr },
         Field { name: "message", required: false, ty: Ty::OptStr },
+        Field { name: "tag", required: false, ty: Ty::OptStr },
     ],
 };
 
@@ -581,6 +583,7 @@ static UPDATE_TASK: Schema = Schema {
         Field { name: "labels", required: false, ty: Ty::OptStr },
         Field { name: "notes", required: false, ty: Ty::OptStr },
         Field { name: "message", required: false, ty: Ty::OptStr },
+        Field { name: "tag", required: false, ty: Ty::OptStr },
     ],
 };
 
@@ -591,7 +594,18 @@ static REORDER: Schema = Schema {
 
 static LOG_MESSAGE: Schema = Schema {
     name: "LogMessage",
-    fields: &[Field { name: "message", required: true, ty: Ty::Str }],
+    fields: &[
+        Field { name: "message", required: true, ty: Ty::Str },
+        Field { name: "tag", required: false, ty: Ty::OptStr },
+    ],
+};
+
+static LOG_TAG: Schema = Schema {
+    name: "LogTag",
+    fields: &[
+        Field { name: "name", required: true, ty: Ty::Str },
+        Field { name: "old", required: false, ty: Ty::OptStr },
+    ],
 };
 
 static ADD_LINK: Schema = Schema {
@@ -927,7 +941,7 @@ fn create_task(st: &ServerState, ex: &mut Exchange<'_>, _p: &Params) -> Reply {
     match lun.create_task(spec) {
         Ok(t) => {
             announce(st, "task", Some(&t.task_key), "create");
-            json_reply(201, &t)
+            tagged_reply(&lun, 201, &t, None, opt_str(&body, "tag"))
         }
         Err(e) => api_err(400, &e.to_string()),
     }
@@ -974,12 +988,37 @@ fn update_task(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply {
         message: opt_str(&body, "message"),
         user: Some("web".to_string()),
     };
+    let before = lun.last_task_log(task.id).ok().flatten().map(|e| e.id);
     match lun.update_task(task.id, spec) {
         Ok(t) => {
             announce(st, "task", Some(&t.task_key), "update");
-            json_reply(200, &t)
+            tagged_reply(&lun, 200, &t, before, opt_str(&body, "tag"))
         }
         Err(e) => api_err(400, &e.to_string()),
+    }
+}
+
+/// Put a request's `/tag` name on the entry it just logged: the card's newest,
+/// while this server holds the board. `before` is the newest entry ahead of the
+/// write, so a write that logged nothing does not tag an older entry.
+fn tag_newest(lun: &Lun, task_id: i64, before: Option<i64>, name: &str) -> Result<(), DbError> {
+    match lun.last_task_log(task_id)? {
+        Some(e) if Some(e.id) != before => lun.tag_log(&e, name, false, Some("web")).map(|_| ()),
+        _ => Err(DbError::new("invalid", "nothing changed, so there is no log entry to tag")),
+    }
+}
+
+/// A card as JSON after a write, tagged as asked. The change stands when the
+/// name is refused, like a commit whose `git tag` failed: the reply then
+/// carries a `tag_error` for the page to show.
+fn tagged_reply(lun: &Lun, status: u16, t: &Task, before: Option<i64>, tag: Option<String>) -> Reply {
+    let refused = tag.and_then(|name| tag_newest(lun, t.id, before, &name).err());
+    match (refused, t.to_json()) {
+        (Some(e), Value::Object(mut m)) => {
+            m.insert("tag_error".to_string(), Value::String(e.message().to_string()));
+            json_value(status, Value::Object(m))
+        }
+        (_, card) => json_value(status, card),
     }
 }
 
@@ -1132,10 +1171,18 @@ fn add_task_log(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply {
     if message.trim().is_empty() {
         return api_err(400, "message is empty");
     }
+    // A refused tag refuses the line too: its text is still in the box, to fix.
+    let tag = opt_str(&body, "tag");
+    if let Some(Err(e)) = tag.as_deref().map(|name| lun.check_tag_free("task", task.id, name)) {
+        return api_err(400, e.message());
+    }
     let id = match lun.log("task", task.id, "COMMIT", &message, "{}", Some("web")) {
         Ok(id) => id,
         Err(e) => return api_err(500, &e.to_string()),
     };
+    if let Some(Err(e)) = tag.map(|name| tag_newest(&lun, task.id, None, &name)) {
+        return api_err(500, e.message());
+    }
     announce(st, "task", Some(&task.task_key), "log");
     json_value(201, obj(vec![("id", int(id))]))
 }
@@ -1152,30 +1199,71 @@ fn amend_task_log(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply 
         Err(r) => return r,
     };
     let lun = lock(st);
-    let task = match lun.task_by_key(&key) {
-        Ok(t) => t,
-        Err(e) => return api_err(404, &e.to_string()),
-    };
-    // Only an entry of the task named in the path: a hash from another card
-    // is not found here.
-    let entry = match lun.log_by_hash(raw_param(p, "hash")) {
-        Ok(e) if e.entity_type == "task" && e.entity_id == task.id => e,
-        Ok(_) => return api_err(404, "log entry not on this task"),
-        Err(e) if e.kind() == "db" => return api_err(500, &e.to_string()),
-        Err(e) => return api_err(404, &e.to_string()),
+    let entry = match entry_of_task(&lun, &key, p) {
+        Ok(e) => e,
+        Err(r) => return r,
     };
     let message = str_or_empty(&body, "message");
     if message.trim().is_empty() {
         return api_err(400, "message is empty");
     }
+    let tag = opt_str(&body, "tag");
+    if let Some(Err(e)) = tag.as_deref().map(|name| lun.tag_log(&entry, name, false, Some("web"))) {
+        return api_err(400, e.message());
+    }
     match lun.amend_log(&entry.hash, &message, Some("web")) {
         Ok((_, changed)) => {
-            if changed {
-                announce(st, "task", Some(&task.task_key), "log");
+            if changed || tag.is_some() {
+                announce(st, "task", Some(&key), "log");
             }
             json_value(200, obj(vec![("changed", Value::Bool(changed))]))
         }
         Err(e) => api_err(500, &e.to_string()),
+    }
+}
+
+/// Name one entry of this task's history (`Space t` on the web board): `name`
+/// goes on and `old`, the tag it replaces, comes off. A blank `name` only
+/// takes `old` off.
+fn tag_task_log(st: &ServerState, ex: &mut Exchange<'_>, p: &Params) -> Reply {
+    let key = match key_param(p) {
+        Ok(k) => k,
+        Err(r) => return r,
+    };
+    let body = match json_body(ex, &LOG_TAG) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let lun = lock(st);
+    let entry = match entry_of_task(&lun, &key, p) {
+        Ok(e) => e,
+        Err(r) => return r,
+    };
+    let (name, old) = (str_or_empty(&body, "name"), str_or_empty(&body, "old"));
+    // The new name first: a refused one leaves the entry as it was.
+    if !name.is_empty() || old.is_empty() {
+        if let Err(e) = lun.tag_log(&entry, &name, false, Some("web")) {
+            return api_err(400, e.message());
+        }
+    }
+    if !old.is_empty() && old != name {
+        if let Err(e) = lun.untag_log(&entry, &old, Some("web")) {
+            return api_err(400, e.message());
+        }
+    }
+    announce(st, "task", Some(&key), "log");
+    json_value(200, obj(vec![("tag", Value::String(name))]))
+}
+
+/// The log entry a `/api/tasks/{key}/logs/{hash}...` path names. A hash from
+/// another card is not found here.
+fn entry_of_task(lun: &Lun, key: &str, p: &Params) -> Result<LogEntry, Reply> {
+    let task = lun.task_by_key(key).map_err(|e| api_err(404, &e.to_string()))?;
+    match lun.log_by_hash(raw_param(p, "hash")) {
+        Ok(e) if e.entity_type == "task" && e.entity_id == task.id => Ok(e),
+        Ok(_) => Err(api_err(404, "log entry not on this task")),
+        Err(e) if e.kind() == "db" => Err(api_err(500, &e.to_string())),
+        Err(e) => Err(api_err(404, &e.to_string())),
     }
 }
 
@@ -1494,15 +1582,23 @@ fn task_last_commit(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Rep
     json_value(200, obj(vec![("message", msg.map_or(Value::Null, Value::String))]))
 }
 
-/// Newest log message for every task, as `{"T-xxxx": "message"}`.
+/// The log message every card shows, as `{"T-xxxx": "message"}`: its newest
+/// tagged entry's, else its newest. The names on the tagged ones come under
+/// `tags`, as `{"T-xxxx": ["name"]}`, beside the messages so that a page opened
+/// before a server update still reads those.
 fn all_last_commits(st: &ServerState, _ex: &mut Exchange<'_>, _p: &Params) -> Reply {
     let lun = lock(st);
-    match lun.last_commit_messages() {
-        Ok(rows) => {
+    match lun.last_commit_messages().and_then(|rows| Ok((rows, lun.card_tags()?))) {
+        Ok((rows, tagged)) => {
             let mut out = Map::new();
             for (key, message) in rows {
                 out.insert(key, Value::String(message));
             }
+            let mut tags = Map::new();
+            for (key, names) in tagged {
+                tags.insert(key, names.to_json());
+            }
+            out.insert("tags".to_string(), Value::Object(tags));
             json_value(200, Value::Object(out))
         }
         Err(e) => api_err(500, &e.to_string()),

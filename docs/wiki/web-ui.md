@@ -59,9 +59,11 @@ Five columns, left to right — the task statuses:
 
 - Cards show task key, title, priority, scope, assignee and project (a
   colored dot plus the project name)
-- Under the title a card shows the task's newest log message in full: it wraps
-  to the card width and is never clipped (no line limit), and a multi-line log
-  message keeps its line and paragraph breaks
+- Under the title a card shows the task's newest **tagged** log message, with its
+  tag in orange, or the newest log message when none is tagged (see
+  [Tags](#tags)). It is shown in full: it wraps to the card width and is never
+  clipped (no line limit), and a multi-line log message keeps its line and
+  paragraph breaks
 - On phones each column is ~85% of the viewport wide and the board snaps
   from column to column as you scroll sideways
 - A card whose task has a link shows a chip with the first link's label; click or tap it to open the link (`http(s)` in a new tab, `message:`/`hermes:`/`obsidian:` handed to the OS). Extra links show `+N`; `Cmd+Shift+L` opens the same link from the keyboard
@@ -237,6 +239,21 @@ raw text never shows on lines you are not touching.
   `lun log <hash>` shows the first wording. There is no edit control for
   touch or mouse
 
+### Tags
+A tag names a log entry, like `git tag` names a commit. The card's front shows its
+newest tagged entry, and History draws an orange outline around every tagged one.
+- **While writing**, add `/tag <name>` anywhere in the text: `ready to print /tag v1`
+  logs `ready to print` tagged `v1`. It works in the log box, the quick-log box
+  (also when editing an entry with `e`) and the Commit message dialog. In
+  backticks, `/tag` stays text
+- **On an entry in History**, `Space t` opens a pop-up for the name. On a tagged
+  entry it holds the tag: type a new name to rename it, or leave it blank to
+  remove it. When an entry has several tags it edits the last one
+- A name is one word (letters, digits, `-` `_` `.` `/`), used once per card. In a
+  log box a refused name logs nothing and leaves the text there to fix; in the
+  Commit message dialog the card is saved and an alert says it was not tagged
+- `lun tag` does the same from the shell, lists tags and can move one (`-f`)
+
 ## Keyboard Navigation
 
 ### Modal Sections
@@ -254,7 +271,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
   instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
-- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section)); `Cmd+Shift+L` opens the first card it links
+- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section)); `Space t` tags it (see [Tags](#tags)); `Cmd+Shift+L` opens the first card it links
 - The task window scrolls so the highlighted field or section stays in view as `j` / `k` moves through it (a section taller than the window shows its top edge); `zt` / `zz` / `zb` scroll the selection to the top, centre or bottom of the body
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
@@ -313,10 +330,13 @@ per change:
 ### Tasks
 - `GET /api/tasks` — List tasks
 - `GET /api/tasks/{key}` — Get task
-- `GET /api/tasks/commits` — `{task_key: newest log message}` for the whole
-  board in one query. Backs the card commit previews (one request, not one
-  per card)
-- `POST /api/tasks/{key}` — Update task
+- `GET /api/tasks/commits` — `{task_key: message}` for the whole board: each
+  card's newest tagged log message, or its newest one. `tags` holds
+  `{task_key: [name]}` for the tagged ones. Backs the card commit previews (one
+  request, not one per card)
+- `POST /api/tasks/{key}` — Update task. An optional `tag` names the log entry the
+  update writes; when it is refused the update stands and the reply has a
+  `tag_error`. `POST /api/tasks` takes it too
 - `POST /api/tasks/{key}/logs` — Add log entry
 - `GET /api/tasks/{key}/diffs` — Get note-edit diff history
 - `POST /api/tasks/{key}/delete` — Permanently delete a task and its history/links/attachments/PRs (`lun rm task`). Returns `{deleted, log_entries, links, attachments, prs}`; `404` if the task does not exist.
@@ -333,7 +353,8 @@ per change:
 
 ### Logs
 - `GET /api/tasks/{key}/logs` — Get task logs
-- `POST /api/tasks/{key}/logs` — Add task log
+- `POST /api/tasks/{key}/logs` — Add task log (`{"message", "tag"}`; `tag` is optional, and a refused one is a `400` that logs nothing)
+- `POST /api/tasks/{key}/logs/{hash}/tag` — Tag an entry: `{"name", "old"}` puts `name` on it and takes `old` off; a blank `name` only removes `old`
 - `GET /api/projects/{key}/logs` — Get project logs (includes task logs)
 - `POST /api/projects/{key}/logs` — Add project log
 

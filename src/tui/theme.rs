@@ -33,6 +33,8 @@ pub const SUCCESS: Color = Color::Rgb(52, 211, 153);
 pub const WARNING: Color = Color::Rgb(251, 191, 36);
 /// `--danger`.
 pub const DANGER: Color = Color::Rgb(248, 113, 113);
+/// Tags on log entries (`--tag`).
+pub const TAG: Color = Color::Rgb(251, 146, 60);
 /// `planning` column color.
 pub const PLANNING: Color = Color::Rgb(96, 165, 250);
 /// `in-work` column color.
