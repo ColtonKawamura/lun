@@ -254,7 +254,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
   instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
-- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section))
+- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section)); `Cmd+Shift+L` opens the card its first `#T-xxxx` names
 - The task window scrolls so the highlighted field or section stays in view as `j` / `k` moves through it (a section taller than the window shows its top edge); `zt` / `zz` / `zb` scroll the selection to the top, centre or bottom of the body
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
@@ -268,7 +268,7 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `k` / `ArrowUp`: Previous card
 - `h` / `l`: Focus the previous/next column (focus only; the card does not move)
 - `Ctrl+L` / `Ctrl+H`: Move the card one column right/left (toward closed/planning). The move opens the commit-message dialog like every other status move, and does nothing while the task window is open
-- `Cmd+Shift+L`: Open the first link on the selected card (in the task window, the selected link while Links is selected)
+- `Cmd+Shift+L`: Open the first link on the selected card (in the task window, the selected link while Links is selected, or the linked card while a History entry is highlighted)
 - `Space 1` … `Space 6`: Move the card straight to that column — 1 Planning, 2 In-Work, 3 Review, 4 Waiting-On, 5 Backlog, 6 Closed. The number sits in each column header, so the mapping is on screen
 - `Space d`: Move the card straight to Closed, recorded as one move so a single `u` returns it to the status it came from
 - `Space f f`: **Find a card by title**, telescope-style. Space, `f`, then `f` within 0.8 s opens an overlay with a search box; every non-archived card is listed, and typing fuzzy-matches the title (and task key) as you type, ranked with consecutive and word-start matches first. `↑`/`↓` (or `Ctrl+j`/`Ctrl+k`) move, `Enter` opens the card's task window, `Esc` closes. The finder searches the whole board, so it opens a card even when the current project/status filter hides it
@@ -369,7 +369,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v26`; a UI change bumps that name so the previous
+- Names its cache `lun-v27`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

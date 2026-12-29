@@ -1889,7 +1889,7 @@ a.card-ref:hover { text-decoration: underline solid; }
       <tr><td>Enter / Esc</td><td>The commit-message dialog every status move, card save and new card opens: confirm (blank is fine) / cancel · Shift+Enter adds a line</td></tr>
       <tr><td>u</td><td>Undo the last card move</td></tr>
       <tr><td>Enter</td><td>Open card detail · expand a section in the task window</td></tr>
-      <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected)</td></tr>
+      <tr><td>Cmd+Shift+L</td><td>Open first link on selected card (in the task window: the selected link when Links is selected, the first #linked card of the highlighted History entry)</td></tr>
       <tr><td>Space c p</td><td>Copy selected card's task key (e.g. T-ne64)</td></tr>
       <tr><td>Space c b</td><td>Switch board (or click the directory in the header) — every board being served on this machine, filters as you type</td></tr>
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
@@ -3190,6 +3190,11 @@ function openCurrentLink() {
   // the page stays put because the navigation becomes an app hand-off.
   if (/^https?:/i.test(a.href)) window.open(a.href, '_blank', 'noopener');
   else window.location.href = a.href;
+}
+// The card named by the first `#T-xxxx` in the highlighted History entry.
+function openCurrentLogCard() {
+  const ref = logEntries()[logIndex]?.querySelector('a.card-ref');
+  if (ref) jumpToCard(ref.dataset.cardRef);
 }
 async function deleteCurrentLink() {
   const d = document.querySelectorAll('#linksList .link-item')[linkIndex];
@@ -6000,10 +6005,12 @@ function handleKeyboard(e) {
     return;
   }
 
-  // Cmd+Shift+L opens the selected link when Links is selected in the modal
+  // Cmd+Shift+L in the task window: the selected link while Links is selected,
+  // the linked card while a History entry is highlighted
   if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && (e.key === 'l' || e.key === 'L') && modal.classList.contains('active')) {
     e.preventDefault();
     if (modalFields[modalFieldIndex] === 'linksSection') openCurrentLink();
+    else if (modalFields[modalFieldIndex] === 'logsSection') openCurrentLogCard();
     return;
   }
 

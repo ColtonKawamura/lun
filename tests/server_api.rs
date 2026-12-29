@@ -283,6 +283,11 @@ fn history_entries_are_keyboard_stops_and_e_edits_one() {
         "the box saves an edit to the entry and a new line to the log"
     );
     assert!(html.contains("<tr><td>e</td><td>Task window: edit the highlighted History entry"), "help names e");
+    assert!(
+        html.contains("else if (modalFields[modalFieldIndex] === 'logsSection') openCurrentLogCard();")
+            && html.contains("logEntries()[logIndex]?.querySelector('a.card-ref')"),
+        "Cmd+Shift+L opens the card the highlighted entry links"
+    );
 }
 
 #[test]
@@ -664,7 +669,7 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v26';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v27';"), "the page change bumps the sw cache");
 }
 
 #[test]
@@ -790,7 +795,7 @@ fn commit_dialog_is_a_multiline_textarea() {
     // The help overlay says the dialog takes a second line.
     assert!(html.contains("Shift+Enter adds a line</td></tr>"));
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v26';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v27';"), "the page change bumps the sw cache");
 }
 
 #[test]
