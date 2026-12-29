@@ -695,7 +695,7 @@ fn hash_card_picker_and_links_are_wired() {
     assert!(html.contains("if (!hashPop) { hashProj = null; hashIndex = 0; }"), "every opening starts on All");
     // Picking inserts `#T-xxxx ` and closes the picker; Esc closes only it.
     assert!(html.contains("const insert = '#' + key + ' ';"));
-    assert!(html.contains("hashDismissed = {field: el.id, start: hashPop.start};\n  closeHashPop();"));
+    assert!(html.contains("el.setSelectionRange(pos, pos);\n  closeHashPop();\n  el.dispatchEvent(new Event('input', {bubbles: true}));"));
     // The link: a text node of an existing key becomes a.card-ref, and a
     // click opens that card.
     assert!(html.contains("const CARD_REF_RE = /#([Tt]-[0-9a-z]{2,6})(?![0-9a-z-])/g;"));

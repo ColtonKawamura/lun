@@ -3627,6 +3627,7 @@ async function addLogMessage() {
     });
     if (!res.ok) throw new Error(await res.text());
     input.value = '';
+    hashDismissed = null;  // the box was cleared: the next `#` is a new word
     growLogInput();
     await loadTaskDetails(editingTask);
   } catch(e) {
@@ -4199,7 +4200,6 @@ function hashPick(i) {
   el.value = el.value.slice(0, hashPop.start) + insert + el.value.slice(caret);
   const pos = hashPop.start + insert.length;
   el.setSelectionRange(pos, pos);
-  hashDismissed = {field: el.id, start: hashPop.start};
   closeHashPop();
   el.dispatchEvent(new Event('input', {bubbles: true}));
   if (el.id === 'commitMsgInput' || el.id === 'quickLogInput') {
