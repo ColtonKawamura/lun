@@ -113,6 +113,18 @@ A closed header keeps a one-line summary, so status, priority, project, link
 count, file count and PR count read without opening it. The open/closed state
 is remembered per browser. See [Modal Sections](#modal-sections) for the keys.
 
+**New card.** `a` (or **+ New**) opens the same task window as a blank *New
+card* form, so the back of the card can be filled in before the card exists:
+title, status, priority, project, scope, assignee and notes are editable, with
+Details open and the caret in the title box. Links, the log row, Attachments,
+History and PRs need a task key, so they stay hidden and the footer shows
+**Create** alone. Save or `Ctrl`/`Cmd`+`Enter` refuses an empty title with a
+message; otherwise it opens the **Commit message** dialog with Create (blank
+logs lun's usual `add task "<title>" to <project>`) and creates the card with
+every field you filled in. Non-empty notes are saved right after, with the log
+line `add notes`. The window closes with a `Created T-xxxx` toast and the new
+card is selected. `Esc` cancels without writing.
+
 In the order they appear:
 - **Details**: Status (dropdown: Planning, Review, Waiting-On, Backlog,
   Closed; the **Close** button sets Closed), Priority (dropdown), Project
@@ -140,6 +152,11 @@ raw text never shows on lines you are not touching.
   (no marker).
 - **Join lines:** `Backspace` at the start of a line joins it to the line above;
   `Delete` at the end pulls the line below up.
+- **Link another card:** type `#` at the start of a word and keep typing the
+  card's key or title; the picker under the line lists matches (project chips
+  filter the list: `Tab`/`Shift+Tab` or a click), and `Enter` or a click inserts
+  `#T-xxxx `. See [`#`](#modal-fields). A rendered `#T-xxxx` in a line you are
+  not editing is a link: click it to open that card.
 - **Undo / redo:** `Ctrl+Z` or `Cmd+Z` undoes; `Ctrl+Shift+Z`, `Cmd+Shift+Z` or
   `Ctrl+Y` redoes. A burst of typing is one undo step.
 - **Vim keys:** `Space v` toggles a modal vim layer for the notes editor (off by
@@ -209,6 +226,10 @@ raw text never shows on lines you are not touching.
 - Bare URLs in a message (`http(s)://`, `mailto:`, `obsidian://`, `file://`)
   become clickable links: `http(s)` opens in a new tab and app schemes hand
   off to the OS. Code spans and blocks stay literal
+- A `#T-xxxx` card reference in a message or a note is a link (dotted
+  underline; hover shows the card's key and title) and clicking it opens that
+  card's task window. Only keys of cards that exist become links; code, math
+  and unknown keys stay plain text
 - Math equations render via KaTeX
 - `e` on a highlighted entry opens the quick-log box pre-filled with its
   markdown: `Enter` or **Save** writes it, `Shift+Enter` adds a line, `Esc`
@@ -239,7 +260,8 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
 - `Esc`: Exit insert mode first, then collapse the section the selection is in
 - `Enter`: Expand a collapsed section; submit a log message; in the notes, `Enter` makes a new line (see [Notes editor](#notes-editor)). In the log box, `Shift+Enter` makes a new line
-- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). Any change opens the **Commit message** dialog first — typed text is the log line, blank keeps the automatic wording — and cancelling it saves nothing
+- `Ctrl`/`Cmd`+`Enter`: Save the task (from any field). Any change opens the **Commit message** dialog first — typed text is the log line, blank keeps the automatic wording — and cancelling it saves nothing. On the New card form it creates the card. The dialog is a multi-line box: `Enter` commits, `Shift+Enter` adds a line, and it grows with its text
+- `#`: **Link another card** (in the notes, the log box, the quick-log box and the commit-message box). Typing `#` at the start of a word opens a picker under the box; keep typing a card's key or title (fuzzy, like `Space f f`; digits match keys only). The chips along the top filter by project (`Tab`/`Shift+Tab` cycle them, a click or tap picks one; every opening starts on All). `↑`/`↓` move, `Enter` or a click inserts `#T-xxxx ` in place of the typed `#word`, `Esc` closes only the picker, and a space after `#` closes it so headings still work
 
 ### Card View
 - `j` / `ArrowDown`: Next card
@@ -251,14 +273,14 @@ The task window is a set of sections. **Details** (status, priority, project, sc
 - `Space d`: Move the card straight to Closed, recorded as one move so a single `u` returns it to the status it came from
 - `Space f f`: **Find a card by title**, telescope-style. Space, `f`, then `f` within 0.8 s opens an overlay with a search box; every non-archived card is listed, and typing fuzzy-matches the title (and task key) as you type, ranked with consecutive and word-start matches first. `↑`/`↓` (or `Ctrl+j`/`Ctrl+k`) move, `Enter` opens the card's task window, `Esc` closes. The finder searches the whole board, so it opens a card even when the current project/status filter hides it
 - `Space f g`: **Find text inside a card**, telescope-style. The same overlay, but typing searches the card's contents on the server: title, notes, labels, branch, link labels and URIs, attachment filenames, and every log entry. Each result shows the card and the best matching line (`note`, `log`, `link`, `attachment`, …) with a `+N` count for more hits in the same card. `Enter` opens that card
-- Every status move above (a drag too) opens the **Commit message** dialog: `Enter` or **Move** commits, an empty message is fine, and `Esc` / **Cancel** cancels the move. `u` (undo) never asks
+- Every status move above (a drag too) opens the **Commit message** dialog: `Enter` or **Move** commits, `Shift+Enter` adds a line (the box grows with its text), an empty message is fine, and `Esc` / **Cancel** cancels the move. `u` (undo) never asks
 - `u`: Undo the newest card move made from this browser tab (a key move or a drag), one step per press, 50 moves deep. The list is in memory only: moves made by the CLI, an agent or another tab are not in it, and a reload clears it
 - `Enter`: Open card
 - `Esc`: Close modal
 
 ### Global
 - `?`: Toggle help
-- `a`: New card in the selected card's column (Planning when nothing is selected), in the project the picker shows (`Unassigned` on All Projects). The title box opens empty, the `a` is not typed into it, and the box stays put while you type even when an agent writes to the board, because a live refresh does not render under an open title box
+- `a`: **New card**, as a blank New card form in the task window (see [Task Details Modal](#task-details-modal)): the card's status starts as the selected card's column (Planning when nothing is selected) and its project as the project filter's (`Unassigned` on All Projects); the back of the card — details and notes — is editable before anything is written. Save or `Ctrl`/`Cmd`+`Enter` asks for the card's first log message in the **Commit message** dialog, then creates it. The `a` is not typed into the title box, and a live refresh does not repaint the board under the open form
 - `f`: Toggle the filter bar. The `f` is not typed into the search box
 - `/` or `g p`: Switch project. The picker lists **All Projects** first, then every project; type to filter, `↑`/`↓` to move, `Enter` to switch, `Esc` twice to close. The `/` is not typed into the box, and it does nothing while the task window is open
 - `g d`: Delete the selected project (opens a confirm dialog; `Esc` cancels)
@@ -347,7 +369,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v24`; a UI change bumps that name so the previous
+- Names its cache `lun-v26`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming

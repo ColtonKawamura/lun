@@ -664,7 +664,115 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v25';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v26';"), "the page change bumps the sw cache");
+}
+
+#[test]
+fn hash_card_picker_and_links_are_wired() {
+    // Colton's ask (2026-12-29): `#` links other cards in the web UI — a
+    // picker by task key or title with a project filter, and a `#T-xxxx` link.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    // The picker's markup and the four boxes that can open it.
+    assert!(html.contains("<div id=\"hashPop\" role=\"listbox\" aria-label=\"Link a card\">"));
+    assert!(
+        html.contains("const HASH_FIELDS = ['editNotes', 'logMessageInput', 'quickLogInput', 'commitMsgInput'];"),
+        "the picker works in notes, the log box, the quick log and the commit message"
+    );
+    assert!(html.contains("function setupHashPop() {"));
+    assert!(html.contains("function refreshHashPop() {"));
+    // Its keys come before every dialog branch, in the task window and in notes.
+    assert!(html.contains("  if (hashPopKey(e)) return;\n  // The commit-message dialog owns the keyboard"), "handleKeyboard yields to the picker");
+    assert!(
+        html.contains("  // The `#` card picker takes its keys first (Esc closes only the list).\n  if (hashPopKey(e)) return;\n  const u = notesUnits[notesActive];"),
+        "the notes editor yields to the picker"
+    );
+    // Enter in the log box with the picker open picks the card, it does not log.
+    assert!(html.contains("if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !hashPopOpen()) {"));
+    // The project chips: All first, Tab / Shift+Tab cycles, a click picks.
+    assert!(html.contains("const chips = [{id: null, name: 'All', n: pool.length}];"));
+    assert!(html.contains("if (e.key === 'Tab') {\n    e.preventDefault();\n    const chips = hashChips();"));
+    assert!(html.contains("const chip = e.target.closest ? e.target.closest('.hp-chip') : null;"));
+    assert!(html.contains("if (!hashPop) { hashProj = null; hashIndex = 0; }"), "every opening starts on All");
+    // Picking inserts `#T-xxxx ` and closes the picker; Esc closes only it.
+    assert!(html.contains("const insert = '#' + key + ' ';"));
+    assert!(html.contains("hashDismissed = hashPop.start;\n  closeHashPop();"));
+    // The link: a text node of an existing key becomes a.card-ref, and a
+    // click opens that card.
+    assert!(html.contains("const CARD_REF_RE = /#([Tt]-[0-9a-z]{2,6})(?![0-9a-z-])/g;"));
+    assert!(html.contains("function linkifyCardRefs(root) {"));
+    assert!(html.contains("a.className = 'card-ref';"));
+    assert!(html.contains("document.querySelectorAll('#logsList .log-message').forEach(el => { linkifyCardRefs(el); notesMath(el); });"));
+    assert!(html.contains("      linkifyCardRefs(el);\n      notesMath(el);"), "notes units are linkified after rendering");
+    assert!(html.contains("document.addEventListener('click', onCardRefClick);"));
+    assert!(html.contains("async function jumpToCard(key) {"));
+    let style = html
+        .split_once("<style>")
+        .and_then(|(_, r)| r.split_once("</style>"))
+        .expect("the page's style block")
+        .0;
+    assert!(!css_rules_for(style, "#hashPop").is_empty(), "the picker is styled");
+    assert!(!css_rules_for(style, "a.card-ref").is_empty(), "the card link is styled");
+    // The help overlay names the key.
+    assert!(html.contains("<tr><td>#</td><td>In notes, the log box, quick log or commit message: link a card"));
+}
+
+#[test]
+fn new_card_form_replaces_the_inline_title_box() {
+    // Colton's ask (2026-12-29): `a` opens the back of the card before it is
+    // created, and saving asks for the initial log message.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    assert!(html.contains("function openNewCard(preferredStatus) {"));
+    assert!(html.contains("function commitNewCard() {"));
+    assert!(html.contains("function askCreateMessage(title, defaultText) {"));
+    assert!(html.contains("if (creatingCard) { await commitNewCard(); return; }"), "Save creates on the New card form");
+    assert!(html.contains("okLabel: 'Create',"));
+    assert!(html.contains("document.getElementById('saveBtn').textContent = on ? 'Create' : 'Save';"));
+    assert!(html.contains("if (newCardOpen()) {"), "the live refresh leaves the board alone under the form");
+    assert!(html.contains("<p class=\"dp-err\" id=\"newCardError\""), "an empty title shows an error");
+    assert!(html.contains("if (!task || !task.task_key) {"), "a failed create keeps the form open");
+    assert!(html.contains("await updateTaskOnServer(task.task_key, {notes, message: 'add notes'});"));
+    assert!(html.contains("<tr><td>a</td><td>New card: the task window opens blank"), "the help overlay names the new a");
+    // The old inline title box is gone (code, markup and CSS).
+    assert!(!html.contains("new-card-form"), "the inline new-card box is removed");
+    assert!(!html.contains("function handleNewCardForm"), "its key handler is removed");
+}
+
+#[test]
+fn commit_dialog_is_a_multiline_textarea() {
+    // Colton 2026-12-29: Shift+Enter in the move / new-card pop-up committed
+    // at once, because the commit-message box was a single-line input.
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    let id = html.find("id=\"commitMsgInput\"").expect("the commit message box");
+    assert_eq!(
+        &html[html[..id].rfind('<').expect("tag start")..id],
+        "<textarea ",
+        "the commit message box must be a textarea"
+    );
+    assert!(html[id..].starts_with("id=\"commitMsgInput\" rows=\"1\""), "one-row textarea that grows");
+    assert!(
+        html.contains("if (e.shiftKey && e.key === 'Enter' && document.activeElement && document.activeElement.id === 'commitMsgInput') return;"),
+        "Shift+Enter in the commit box is the textarea's newline, not a commit"
+    );
+    assert!(html.contains("function growCommitMsgInput()"));
+    assert!(html.contains("document.getElementById('commitMsgInput').addEventListener('input', growCommitMsgInput);"));
+    assert!(html.contains("input.style.height = Math.min(input.scrollHeight, 180) + 'px';"));
+    let style = html
+        .split_once("<style>")
+        .and_then(|(_, r)| r.split_once("</style>"))
+        .expect("the page's style block")
+        .0;
+    let bodies = css_rules_for(style, "textarea#commitMsgInput");
+    assert!(!bodies.is_empty(), "the commit textarea is styled");
+    for want in ["max-height: 180px", "overflow-y: auto", "resize: none", "min-height: 33px"] {
+        assert!(
+            bodies.iter().any(|b| b.to_ascii_lowercase().contains(want)),
+            "the commit textarea rule must declare `{want}`"
+        );
+    }
+    // The help overlay says the dialog takes a second line.
+    assert!(html.contains("Shift+Enter adds a line</td></tr>"));
+    let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
+    assert!(sw.contains("const CACHE = 'lun-v26';"), "the page change bumps the sw cache");
 }
 
 #[test]
