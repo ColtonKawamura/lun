@@ -390,7 +390,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v27`; a UI change bumps that name so the previous
+- Names its cache `lun-v28`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
