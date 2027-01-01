@@ -1921,8 +1921,8 @@ a.card-ref:hover { text-decoration: underline solid; }
 </div>
 
 <!-- Delete a link, an attachment or a History entry: the (×) on the row, or
-     Space d on the highlighted one. Cancel has the focus, so a stray Enter
-     deletes nothing. -->
+     Space d on the highlighted one. Delete has the focus, so Enter deletes
+     and Esc cancels. -->
 <div class="palette-overlay" id="deleteItemOverlay">
   <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="diTitle">
     <h3 id="diTitle">Delete</h3>
@@ -3330,8 +3330,8 @@ function openCurrentLogCard() {
 // ---- Delete a link, an attachment or a History entry ----------------------
 // Three ways into the same dialog: the (×) on the row, `Space d` while
 // j/k highlights the row (`deleteHighlightedItem`), and `dd` on the Links
-// section. The dialog names what goes and asks first; **Cancel** holds the
-// focus, so a stray Enter deletes nothing.
+// section. The dialog names what goes and asks first; **Delete** holds the
+// focus, so Enter goes ahead and Esc (or Tab to Cancel, Enter) cancels.
 let pendingDelete = null;
 
 // The (×) on a row. `kind` is 'link', 'attachment' or 'log'; `attrs` carries
@@ -3410,7 +3410,9 @@ function openDeleteItem(item) {
   document.getElementById('diError').textContent = '';
   document.getElementById('diConfirm').disabled = false;
   document.getElementById('deleteItemOverlay').classList.add('active');
-  document.getElementById('diCancel').focus();
+  // Delete holds the focus: Enter on the question answers it (Colton,
+  // 2027-01-01), Tab reaches Cancel, Esc cancels from anywhere.
+  document.getElementById('diConfirm').focus();
 }
 
 function closeDeleteItem() {
@@ -6193,10 +6195,10 @@ function handleKeyboard(e) {
     return;
   }
   // The delete confirmation owns the keyboard while it is open: Enter
-  // confirms (Cancel has the focus, so a keyboard user who tabbed to it means
-  // Cancel), Esc or a click outside cancels, Tab stays inside the dialog, and
-  // every other key reaches nothing behind it — the task window and the board
-  // must not hear them.
+  // confirms (Delete has the focus; a keyboard user who tabbed to Cancel
+  // means Cancel), Esc or a click outside cancels, Tab stays inside the
+  // dialog, and every other key reaches nothing behind it — the task window
+  // and the board must not hear them.
   if (document.getElementById('deleteItemOverlay').classList.contains('active')) {
     if (e.key === 'Tab') {
       e.preventDefault();

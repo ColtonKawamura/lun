@@ -251,10 +251,10 @@ Delete log entry
 Are you sure you want to delete the log entry "fixed the thing" (a1b2c3d)?
 ```
 
-- **Cancel** holds the focus, and `Tab` / `Shift+Tab` cycle Cancel and
-  **Delete**, so a stray `Enter` deletes nothing. `Enter` on **Delete**, a
-  click on it, or a tap deletes. `Esc` or a click outside cancels, and while
-  the dialog is open no key reaches the task window or the board behind it
+- **Delete** holds the focus: `Enter`, a click on it, or a tap deletes.
+  `Tab` / `Shift+Tab` move between **Cancel** and **Delete** (`Enter` on
+  Cancel keeps the item), and `Esc` or a click outside cancels; while the
+  dialog is open no key reaches the task window or the board behind it
 - **A link** is removed with `POST /api/tasks/{key}/links/{id}/delete` (the
   existing `UNLINK` entry); `u` still restores the last deleted one
 - **An attachment** calls `POST /api/tasks/{key}/attachments/{id}/delete`:

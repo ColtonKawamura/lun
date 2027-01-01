@@ -1005,7 +1005,8 @@ fn item_delete_controls_and_space_d_are_wired() {
     assert!(html.contains("title: 'Delete link', what: `the link \"${name}\"`"));
     assert!(html.contains("title: 'Delete attachment', what: `the attachment \"${name}\"`"));
     assert!(html.contains("const what = line ? `the log entry \"${line}\"${short}` : `the log entry${short}`;"));
-    assert!(html.contains("document.getElementById('diCancel').focus();"), "Cancel holds the focus");
+    assert!(html.contains("document.getElementById('diConfirm').focus();"), "Delete holds the focus, so Enter deletes");
+    assert!(!html.contains("document.getElementById('diCancel').focus();"), "Cancel is reached with Tab, not the default");
     assert!(html.contains("document.getElementById('diConfirm').addEventListener('click', confirmDeleteItem);"));
     assert!(html.contains("document.getElementById('diCancel').addEventListener('click', closeDeleteItem);"));
     // The three routes: links keep their old one, attachments and logs are new.
