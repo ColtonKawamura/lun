@@ -21,6 +21,7 @@ The log system provides git-style commit history for projects and tasks.
 - `DELETE`: A project or a task was permanently deleted. A project's trace goes on `P-000`; a task's trace goes on its project (or `P-000`), since their own history is deleted with them
 - `AMEND`: An edit of an earlier entry. It is never listed; the entry it names shows the new text, marked `edited`
 - `TAG`, `UNTAG`: A tag put on or taken off an earlier entry. Never listed either; the entry shows the tag
+- `LOGDEL`: An entry deleted from the web task window (the (×) on a History entry, or `Space d` on it). Never listed; the entry is gone from every log view, and its row stays on record so its hash and the chain after it do not change
 
 ### Users
 - `cli`: Command line interface
@@ -263,7 +264,7 @@ lun log P-001 | head -n 10
 
 - Use quotes for messages with spaces: `lun log T-001 -m "Message with spaces"`
 - Math equations need dollar signs: `$F=ma$` or `$$E=mc^2$$`
-- Logs are permanent and cannot be deleted
+- A log entry can be deleted from the web task window — the (×) on its History row, or `Space d` on the highlighted one — which hides it from every view and from `lun log <hash>`; the row itself stays on record (a `LOGDEL` row names it). There is no CLI delete
 - Use `-N --oneline` for scripting and agents
 - Math renders in web UI and TUI, not CLI (CLI shows raw text)
 

@@ -752,7 +752,7 @@ fn edit_save_asks_for_its_log_message() {
         "each prompt keeps its own placeholder and button label"
     );
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v28';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v29';"), "the page change bumps the sw cache");
 }
 
 #[test]
@@ -878,7 +878,7 @@ fn commit_dialog_is_a_multiline_textarea() {
     // The help overlay says the dialog takes a second line.
     assert!(html.contains("Shift+Enter adds a line</td></tr>"));
     let sw = std::fs::read_to_string(static_dir().join("sw.js")).unwrap();
-    assert!(sw.contains("const CACHE = 'lun-v28';"), "the page change bumps the sw cache");
+    assert!(sw.contains("const CACHE = 'lun-v29';"), "the page change bumps the sw cache");
 }
 
 #[test]
@@ -891,4 +891,146 @@ fn an_unlisted_server_still_lists_itself() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get("current").unwrap().as_bool(), Some(true));
     assert_eq!(rows[0].get("address").unwrap().as_str(), Some(addr.to_string().as_str()));
+}
+
+/// The first `<field>` whose value is a JSON number.
+fn first_number(json: &str, field: &str) -> i64 {
+    let lead = format!("\"{field}\":");
+    let start = json.find(&lead).unwrap_or_else(|| panic!("no {field} in {json}")) + lead.len();
+    json[start..]
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn a_link_attachment_and_log_entry_can_be_deleted_from_the_board() {
+    // Colton 2027-01-01: the (×) on a link, an attachment or a History entry
+    // (and Space d on the highlighted one) removes it from the card.
+    let (root, addr) = start_board("item-delete");
+    let new_card = |title: &str| {
+        let created = json_post(addr, "/api/tasks", &format!("{{\"title\":\"{title}\"}}"));
+        assert_eq!(created.status, 201);
+        first_string(&created.text(), "task_key")
+    };
+    let key = new_card("delete me");
+    let other = new_card("another card");
+    let get = |path: &str| send(addr, "GET", path, &[], b"").text();
+    let post = |path: &str| send(addr, "POST", path, &[], b"");
+    let logs_of = |k: &str| get(&format!("/api/tasks/{k}/logs"));
+    let links_of = |k: &str| get(&format!("/api/tasks/{k}/links"));
+
+    // --- a link: the route the (×) and Space d call ---
+    let added = json_post(
+        addr,
+        &format!("/api/tasks/{key}/links"),
+        "{\"label\":\"merge-request note\",\"uri\":\"hermes://open/abc\"}",
+    );
+    assert_eq!(added.status, 201, "{}", added.text());
+    let link_id = first_number(&links_of(&key), "id");
+    let wrong = post(&format!("/api/tasks/{other}/links/{link_id}/delete"));
+    assert_eq!(wrong.status, 404, "a link id from another card is not found");
+    let del = post(&format!("/api/tasks/{key}/links/{link_id}/delete"));
+    assert_eq!(del.status, 200, "{}", del.text());
+    assert_eq!(links_of(&key), "[]");
+    assert!(logs_of(&key).contains("UNLINK"), "the delete is logged");
+    // u restores the last deleted link, as before.
+    assert_eq!(post(&format!("/api/tasks/{key}/links/restore")).status, 200);
+    assert!(links_of(&key).contains("merge-request note"));
+
+    // --- an attachment: the row and the copy in .lun/attachments/ go ---
+    let body = multipart(&[(b"file", Some(b"shot.txt"), b"text of the file")]);
+    let up = send(
+        addr,
+        "POST",
+        &format!("/api/tasks/{key}/attachments"),
+        &[("Content-Type", "multipart/form-data; boundary=XB")],
+        &body,
+    );
+    assert_eq!(up.status, 200, "{}", up.text());
+    let att_id = first_number(&up.text(), "id");
+    let stored = root.join(".lun").join("attachments").join("shot.txt");
+    assert!(stored.exists());
+    let wrong = post(&format!("/api/tasks/{other}/attachments/{att_id}/delete"));
+    assert_eq!(wrong.status, 404, "an attachment from another card is not found");
+    let del = post(&format!("/api/tasks/{key}/attachments/{att_id}/delete"));
+    assert_eq!(del.status, 200, "{}", del.text());
+    assert!(del.text().contains("\"filename\":\"shot.txt\""));
+    assert_eq!(get(&format!("/api/tasks/{key}/attachments")), "[]");
+    assert!(!stored.exists(), "the managed copy is deleted with the row");
+    assert_eq!(post(&format!("/api/tasks/{key}/attachments/{att_id}/delete")).status, 404);
+    assert!(logs_of(&key).contains("DETACH"), "the delete is logged");
+
+    // --- a log entry: the history, the card's front and lun log drop it ---
+    let posted = json_post(addr, &format!("/api/tasks/{key}/logs"), "{\"message\":\"temporary words\"}");
+    assert_eq!(posted.status, 201, "{}", posted.text());
+    let hash = first_string(&logs_of(&key), "hash");
+    assert!(logs_of(&key).contains("temporary words"));
+    assert!(get("/api/tasks/commits").contains("temporary words"));
+    let del = post(&format!("/api/tasks/{key}/logs/{hash}/delete"));
+    assert_eq!(del.status, 200, "{}", del.text());
+    let after = logs_of(&key);
+    assert!(!after.contains("temporary words"), "the entry is gone from History: {after}");
+    assert!(!get("/api/tasks/commits").contains("temporary words"), "and from the card's front");
+    assert!(after.contains("UNLINK") && after.contains("DETACH"), "the other entries stay");
+    // Deleting twice, an unknown hash, and another card's hash are all 404s.
+    assert_eq!(post(&format!("/api/tasks/{key}/logs/{hash}/delete")).status, 404);
+    assert_eq!(post(&format!("/api/tasks/{key}/logs/deadbeef/delete")).status, 404);
+    let other_post = json_post(addr, &format!("/api/tasks/{other}/logs"), "{\"message\":\"elsewhere\"}");
+    assert_eq!(other_post.status, 201);
+    let other_hash = first_string(&logs_of(&other), "hash");
+    assert_eq!(post(&format!("/api/tasks/{key}/logs/{other_hash}/delete")).status, 404);
+    assert!(logs_of(&other).contains("elsewhere"), "another card's entry is untouched");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn item_delete_controls_and_space_d_are_wired() {
+    // Colton 2027-01-01: "(x) next to them ... pop up that says are you sure
+    // you want to delete <asdf> ... if I highlight the note / attachment if I
+    // do <leader>d it will be the same as clicking the (x) ... also make it so
+    // I can delete lun log entries the same way".
+    let html = std::fs::read_to_string(static_dir().join("index.html")).unwrap();
+    // The (×) exists on all three rows, and the lists carry what it deletes.
+    assert!(html.contains("class=\"item-del\" data-del=\"${kind}\" ${attrs}"));
+    assert!(html.contains("${delButton('link', `data-id=\"${l.id}\"`, 'Delete this link')}"));
+    assert!(html.contains("${delButton('attachment', `data-id=\"${a.id}\"`, 'Delete this attachment')}"));
+    assert!(html.contains("${delButton('log', `data-hash=\"${escapeHtml(l.hash)}\"`, 'Delete this log entry')}"));
+    assert!(html.contains("<div class=\"attachment-item\" data-id=\"${a.id}\">"), "an attachment row has an id to delete by");
+    // The confirmation names the item and defaults to Cancel.
+    assert!(html.contains("<div class=\"palette-overlay\" id=\"deleteItemOverlay\">"));
+    assert!(html.contains("`Are you sure you want to delete ${item.what}?`"));
+    assert!(html.contains("title: 'Delete link', what: `the link \"${name}\"`"));
+    assert!(html.contains("title: 'Delete attachment', what: `the attachment \"${name}\"`"));
+    assert!(html.contains("const what = line ? `the log entry \"${line}\"${short}` : `the log entry${short}`;"));
+    assert!(html.contains("document.getElementById('diCancel').focus();"), "Cancel holds the focus");
+    assert!(html.contains("document.getElementById('diConfirm').addEventListener('click', confirmDeleteItem);"));
+    assert!(html.contains("document.getElementById('diCancel').addEventListener('click', closeDeleteItem);"));
+    // The three routes: links keep their old one, attachments and logs are new.
+    assert!(html.contains("`/api/tasks/${task}/links/${item.id}/delete`"));
+    assert!(html.contains("`/api/tasks/${task}/attachments/${item.id}/delete`"));
+    assert!(html.contains("`/api/tasks/${task}/logs/${encodeURIComponent(item.hash)}/delete`"));
+    // The (×) click and Space d open the same dialog.
+    assert!(html.contains("if (btn.dataset.del === 'link') askDeleteLink(Number(btn.dataset.id));"));
+    assert!(html.contains("if (btn.dataset.del === 'attachment') askDeleteAttachment(Number(btn.dataset.id));"));
+    assert!(html.contains("if (btn.dataset.del === 'log') askDeleteLog(btn.dataset.hash);"));
+    assert!(html.contains("if (leader && e.key === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) {"));
+    assert!(html.contains("      deleteHighlightedItem();\n      return;\n    }"));
+    // ... and `dd` asks too, instead of deleting at once.
+    assert!(!html.contains("deleteCurrentLink"), "the instant delete is gone");
+    assert!(html.contains("        const row = document.querySelectorAll('#linksList .link-item')[linkIndex];\n        if (row) askDeleteLink(Number(row.dataset.id));"));
+    // The dialog takes the keys first: Enter deletes, Esc cancels, Tab stays in it.
+    let dialog = html.find("if (document.getElementById('deleteItemOverlay').classList.contains('active')) {").expect("the dialog branch");
+    assert!(dialog < html.find("if (e.key === 'Escape') {\n    const help").expect("the global Esc branch"), "before the global Esc branch");
+    assert!(html.contains("if (document.activeElement && document.activeElement.id === 'diCancel') closeDeleteItem();"));
+    // j/k walk the attachment rows, like the links and the History entries.
+    assert!(html.contains("if (attsOpen && attachmentIndex < nAtts - 1) { attachmentIndex++; updateAttachmentHighlight();"));
+    assert!(html.contains("if (attsOpen && attachmentIndex > 0) { attachmentIndex--; updateAttachmentHighlight();"));
+    assert!(html.contains("d.classList.toggle('attachment-active', active && i === attachmentIndex);"));
+    // A collapsed section's rows are not walked: j/k leaves the section.
+    assert!(html.contains("if (linksOpen && linkIndex < nLinks - 1) { linkIndex++;"));
+    // The help overlay names the chord.
+    assert!(html.contains("<tr><td>Space d</td><td>Task window: delete the highlighted link, attachment or History entry"));
 }

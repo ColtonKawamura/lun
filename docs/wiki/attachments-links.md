@@ -62,6 +62,7 @@ lun attach rm task T-001 screenshot.png
 - Thumbnails for images
 - File name and size
 - Click to open/download
+- Each row has a (×) at its right: it asks "Are you sure you want to delete the attachment \"screenshot.png\"?" (Cancel has the focus) and then calls `POST /api/tasks/{key}/attachments/{id}/delete` — the same as `lun attach rm`. `Space d` on a highlighted row opens the same dialog (`j`/`k` walk the rows while the section is open)
 
 ### API
 
@@ -105,6 +106,13 @@ Download attachment.
 
 ```sh
 curl -O http://localhost:9120/api/attach/123
+```
+
+#### POST /api/tasks/{key}/attachments/{id}/delete
+Remove one attachment from a task. The row goes (a `DETACH` log entry records it) and the copy under `.lun/attachments/` is deleted with it — unless another card still points at the same file. A path outside the board's attachments directory is left where it is. Returns the removed attachment; `404` when the id is not on that task.
+
+```sh
+curl -XPOST http://localhost:9120/api/tasks/T-001/attachments/123/delete
 ```
 
 ### Supported Types
@@ -201,7 +209,7 @@ The first link on a task shows as a chip under its title. Click or tap the chip 
 - Shows all links in the task modal; click one to open it (`Cmd+Shift+L` opens the selected one)
 - Label and URL displayed; the label is the mail subject when the link came from Mail
 - The row under the list adds a link by hand (label + link). This is how a link gets onto a task from an iPhone, where no app can be dragged into Safari.
-- `dd` on the section deletes the selected link (Undo: `u`)
+- Each link has a (×) at its right; the (×), `dd` on the section or `Space d` on the selected link opens "Are you sure you want to delete the link \"Design\"?" (Cancel has the focus). Confirming removes the link — the `UNLINK` entry is logged and `u` restores the last deleted one
 
 ### API
 

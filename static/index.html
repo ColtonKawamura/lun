@@ -767,6 +767,31 @@ body {
 }
 .link-item { padding: 3px 6px; border-radius: 6px; border: 1px solid transparent; }
 .link-item.link-active { background: rgba(124, 92, 255, 0.12); border-color: rgba(124, 92, 255, 0.4); }
+/* A row that can be deleted: a link, an attachment or a History entry. The (×)
+   is the same action as `Space d` on the highlighted row, and both ask first. */
+#linksList .link-item { display: flex; align-items: center; gap: 6px; }
+#linksList .link-item a { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.item-del {
+  flex: none;
+  margin-left: auto;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: #6c707a;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.item-del:hover, .item-del:focus-visible {
+  color: var(--danger);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+/* A bigger target where there is no keyboard to fall back on. */
+@media (pointer: coarse) { .item-del { min-width: 30px; min-height: 30px; } }
 .modal-section h3 {
   font-size: 10.5px;
   color: #71757f;
@@ -1040,9 +1065,17 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 0;
+  padding: 6px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   font-size: 13px;
 }
+.attachment-item a { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.attachment-item.attachment-active { background: rgba(124, 92, 255, 0.12); border-color: rgba(124, 92, 255, 0.4); }
+/* The (×) sits at the right of the row, so the text stops short of it and the
+   highlight never moves under it. */
+#logsSection .log-entry { position: relative; padding-right: 26px; }
+#logsSection .item-del { position: absolute; right: 0; top: 6px; }
 .attachment-preview {
   max-width: 100px;
   max-height: 80px;
@@ -1887,6 +1920,22 @@ a.card-ref:hover { text-decoration: underline solid; }
   </div>
 </div>
 
+<!-- Delete a link, an attachment or a History entry: the (×) on the row, or
+     Space d on the highlighted one. Cancel has the focus, so a stray Enter
+     deletes nothing. -->
+<div class="palette-overlay" id="deleteItemOverlay">
+  <div class="palette dp-box" role="dialog" aria-modal="true" aria-labelledby="diTitle">
+    <h3 id="diTitle">Delete</h3>
+    <p id="diText"></p>
+    <p class="dp-warn" id="diWarn"></p>
+    <p class="dp-err" id="diError"></p>
+    <div class="dp-actions">
+      <button class="btn btn-secondary" id="diCancel">Cancel</button>
+      <button class="btn btn-danger" id="diConfirm">Delete</button>
+    </div>
+  </div>
+</div>
+
 <!-- `#` card link picker: opens under the notes / log / commit box while a
      `#word` is typed (see hashPop* below). The rows and project chips are
      painted from the board's tasks; a click or Enter inserts #T-xxxx. -->
@@ -1917,6 +1966,7 @@ a.card-ref:hover { text-decoration: underline solid; }
       <tr><td>Space l l</td><td>Quick log entry: pop-up box that adds a log message to the selected card's log (Enter logs, Shift+Enter adds a line)</td></tr>
       <tr><td>e</td><td>Task window: edit the highlighted History entry — j / k walk the entries, newest first (Enter saves, Shift+Enter adds a line)</td></tr>
       <tr><td>Space t</td><td>Task window: tag the highlighted History entry, or rename its tag (blank removes it). The card's front shows its newest tagged entry</td></tr>
+      <tr><td>Space d</td><td>Task window: delete the highlighted link, attachment or History entry — the × on the row does the same. Both ask first; <code>j</code>/<code>k</code> walk the rows</td></tr>
       <tr><td>/tag name</td><td>In the log box, quick log or commit message: tag the entry you are writing</td></tr>
       <tr><td>Space f f</td><td>Find a card by title — fuzzy, filters as you type (like telescope <code>ff</code>)</td></tr>
       <tr><td>Space f g</td><td>Find text inside a card — notes, logs, links, attachments, labels, branch (like telescope <code>fg</code>)</td></tr>
@@ -2005,6 +2055,7 @@ let finderSeq = 0;
 let finderTimer = null;
 let modalFieldIndex = 0;
 let linkIndex = 0;
+let attachmentIndex = 0; // the attachment row j/k is on
 let logIndex = 0;       // the History entry j/k is on, newest first
 let modalLogs = [];     // the task window's History, as /logs returned it
 let zBuffer = false;
@@ -2964,6 +3015,28 @@ function setupEventListeners() {
     if (e.target === e.currentTarget) closeQuickLog();
   });
 
+  // The (×) on a link, an attachment or a History entry: the same dialog
+  // `Space d` opens. Delegated on the task window, because every list is
+  // re-painted by loadTaskDetails.
+  document.getElementById('modalOverlay').addEventListener('click', e => {
+    const btn = e.target && e.target.closest ? e.target.closest('.item-del') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.dataset.del === 'link') askDeleteLink(Number(btn.dataset.id));
+    else if (btn.dataset.del === 'attachment') askDeleteAttachment(Number(btn.dataset.id));
+    else if (btn.dataset.del === 'log') askDeleteLog(btn.dataset.hash);
+  });
+
+  // Delete confirmation: Delete deletes, Cancel, Esc or a click outside
+  // cancels. Its keys are in handleKeyboard, before the task window's and the
+  // board's (the global Esc comes later).
+  document.getElementById('diConfirm').addEventListener('click', confirmDeleteItem);
+  document.getElementById('diCancel').addEventListener('click', closeDeleteItem);
+  document.getElementById('deleteItemOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeDeleteItem();
+  });
+
   // Modal
   document.getElementById('modalClose').addEventListener('click', closeModal);
   document.getElementById('modalOverlay').addEventListener('click', e => {
@@ -3094,6 +3167,7 @@ function highlightModalField(idx, noScroll) {
     }
   });
   updateLinkHighlight();
+  updateAttachmentHighlight();
   updateLogHighlight();
   if (!noScroll) scrollModalToField();
 }
@@ -3114,8 +3188,10 @@ function modalStep(dir) {
 function modalFieldContainer(idx) {
   const el = document.getElementById(modalFields[idx]);
   if (!el) return null;
-  // History can be far taller than the window: scroll to the entry, not to it.
+  // History and Attachments can be far taller than the window: scroll to the
+  // row j/k is on, not to the whole section.
   if (modalFields[idx] === 'logsSection' && logEntries()[logIndex]) return logEntries()[logIndex];
+  if (modalFields[idx] === 'attachmentsSection' && attachmentItems()[attachmentIndex]) return attachmentItems()[attachmentIndex];
   return el.closest('.form-row') || el.closest('.modal-section') || el.closest('.log-input-row') || el;
 }
 
@@ -3146,6 +3222,7 @@ function setSectionCollapsed(id, collapsed) {
   if (i >= 0 && document.getElementById('modalOverlay').classList.contains('active')) {
     modalFieldIndex = i;
     linkIndex = 0;
+    attachmentIndex = 0;
     highlightModalField(modalFieldIndex, true);
   }
   refreshSectionSummaries();
@@ -3187,6 +3264,15 @@ function updateLinkHighlight() {
   const active = modalFields[modalFieldIndex] === 'linksSection';
   document.querySelectorAll('#linksList .link-item').forEach((d, i) => {
     d.classList.toggle('link-active', active && i === linkIndex);
+  });
+}
+function attachmentItems() {
+  return document.querySelectorAll('#attachmentsList .attachment-item');
+}
+function updateAttachmentHighlight() {
+  const active = modalFields[modalFieldIndex] === 'attachmentsSection';
+  attachmentItems().forEach((d, i) => {
+    d.classList.toggle('attachment-active', active && i === attachmentIndex);
   });
 }
 function logEntries() {
@@ -3241,17 +3327,132 @@ function openCurrentLogCard() {
   const ref = logEntries()[logIndex]?.querySelector('a.card-ref');
   if (ref) jumpToCard(ref.dataset.cardRef);
 }
-async function deleteCurrentLink() {
-  const d = document.querySelectorAll('#linksList .link-item')[linkIndex];
-  if (!d || !editingTask) return;
-  const res = await fetch(`/api/tasks/${editingTask}/links/${d.dataset.id}/delete`, { method: 'POST' });
-  if (!res.ok) return;
-  await loadTaskDetails(editingTask);
-  await loadLinks();
-  if (currentView === 'board') renderBoard();
-  if (!document.querySelectorAll('#linksList .link-item').length) modalFieldIndex = modalStep(1);
+// ---- Delete a link, an attachment or a History entry ----------------------
+// Three ways into the same dialog: the (×) on the row, `Space d` while
+// j/k highlights the row (`deleteHighlightedItem`), and `dd` on the Links
+// section. The dialog names what goes and asks first; **Cancel** holds the
+// focus, so a stray Enter deletes nothing.
+let pendingDelete = null;
+
+// The (×) on a row. `kind` is 'link', 'attachment' or 'log'; `attrs` carries
+// the row's own id (a link's or an attachment's) or the entry's hash.
+function delButton(kind, attrs, label) {
+  return `<button type="button" class="item-del" data-del="${kind}" ${attrs} title="${label}" aria-label="${label}">×</button>`;
+}
+
+// The first line of a log entry, the way the dialog names it: cut at 60
+// characters so a long paragraph does not turn the question into a wall.
+function logEntryLine(entry) {
+  const line = (entry.message || '').split('\n')[0].trim();
+  return line.length > 60 ? line.slice(0, 60).trimEnd() + '…' : line;
+}
+
+// `what` completes the question: `the link "merge-request note"`, `the log
+// entry "third real entry" (a1b2c3d)`. The dialog asks "Are you sure you want
+// to delete <what>?" — straight quotes, like the rest of the page's text.
+function askDeleteLink(id) {
+  if (!editingTask) return;
+  const link = (taskLinks[editingTask] || []).find(l => String(l.id) === String(id));
+  const row = document.querySelector(`#linksList .link-item[data-id="${id}"]`);
+  const anchor = row && row.querySelector('a');
+  const name = link ? linkDisplayText(link) : anchor ? anchor.textContent.trim() : '';
+  if (!name) { showCopyToast('That link is gone'); return; }
+  openDeleteItem({kind: 'link', title: 'Delete link', what: `the link "${name}"`, id, undo: 'Undo with u.'});
+}
+
+function askDeleteAttachment(id) {
+  if (!editingTask) return;
+  const row = document.querySelector(`#attachmentsList .attachment-item[data-id="${id}"]`);
+  const anchor = row && row.querySelector('a');
+  const name = anchor ? anchor.textContent.trim() : '';
+  if (!name) { showCopyToast('That attachment is gone'); return; }
+  openDeleteItem({kind: 'attachment', title: 'Delete attachment', what: `the attachment "${name}"`, id, undo: ''});
+}
+
+function askDeleteLog(hash) {
+  if (!editingTask) return;
+  const entry = modalLogs.find(l => l.hash === hash);
+  if (!entry) { showCopyToast('That entry is gone'); return; }
+  const line = logEntryLine(entry);
+  const short = entry.hash ? ` (${entry.hash.slice(0, 7)})` : '';
+  const what = line ? `the log entry "${line}"${short}` : `the log entry${short}`;
+  openDeleteItem({kind: 'log', title: 'Delete log entry', what, hash: entry.hash, undo: ''});
+}
+
+// `Space d` on the highlighted row: the same dialog the (×) opens. Anything
+// else in the window (a section, the notes) has nothing to delete, and the
+// chord must not reach the board's `Space d` (send the card to Closed).
+function deleteHighlightedItem() {
+  const stop = modalFields[modalFieldIndex];
+  if (stop === 'linksSection' && !sectionCollapsed.linksSection) {
+    const row = document.querySelectorAll('#linksList .link-item')[linkIndex];
+    if (row) { askDeleteLink(Number(row.dataset.id)); return; }
+  }
+  if (stop === 'attachmentsSection' && !sectionCollapsed.attachmentsSection) {
+    const row = attachmentItems()[attachmentIndex];
+    if (row) { askDeleteAttachment(Number(row.dataset.id)); return; }
+  }
+  if (stop === 'logsSection') {
+    const entry = modalLogs[logIndex];
+    if (entry) { askDeleteLog(entry.hash); return; }
+  }
+  showCopyToast('Highlight a link, attachment or History entry to delete');
+}
+
+function openDeleteItem(item) {
+  if (!editingTask) return;
+  pendingDelete = Object.assign({key: editingTask}, item);
+  document.getElementById('diTitle').textContent = item.title;
+  document.getElementById('diText').textContent = `Are you sure you want to delete ${item.what}?`;
+  const warn = document.getElementById('diWarn');
+  warn.textContent = item.undo || '';
+  warn.style.display = item.undo ? '' : 'none';
+  document.getElementById('diError').textContent = '';
+  document.getElementById('diConfirm').disabled = false;
+  document.getElementById('deleteItemOverlay').classList.add('active');
+  document.getElementById('diCancel').focus();
+}
+
+function closeDeleteItem() {
+  document.getElementById('deleteItemOverlay').classList.remove('active');
+  pendingDelete = null;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+
+async function confirmDeleteItem() {
+  const item = pendingDelete;
+  if (!item) return;
+  const btn = document.getElementById('diConfirm');
+  if (btn.disabled) return; // one delete at a time
+  btn.disabled = true;
+  const task = encodeURIComponent(item.key);
+  const url = item.kind === 'link'
+    ? `/api/tasks/${task}/links/${item.id}/delete`
+    : item.kind === 'attachment'
+    ? `/api/tasks/${task}/attachments/${item.id}/delete`
+    : `/api/tasks/${task}/logs/${encodeURIComponent(item.hash)}/delete`;
+  try {
+    const res = await fetch(url, { method: 'POST' });
+    if (!res.ok) throw new Error(await apiError(res));
+  } catch (e) {
+    document.getElementById('diError').textContent = 'Could not delete: ' + e.message;
+    btn.disabled = false;
+    return;
+  }
+  closeDeleteItem();
+  // The card's own lists, the link chip on its front and the message on it
+  // (its newest entry, which may be the one deleted) all move.
+  await loadTaskDetails(item.key);
+  await loadTasks();
+  render();
+  // A row that is gone leaves the selection on a section that no longer exists.
+  if (!modalFieldVisible(modalFieldIndex)
+      || (modalFields[modalFieldIndex] === 'linksSection' && !document.querySelectorAll('#linksList .link-item').length)) {
+    modalFieldIndex = modalStep(1);
+  }
   highlightModalField(modalFieldIndex);
 }
+
 // Add the link typed into the modal's Links row. This is the path that works
 // on an iPhone, where no app can be dragged into Safari.
 async function addLinkFromModal() {
@@ -3360,7 +3561,7 @@ function openNewCard(preferredStatus) {
   notesLoad('');
   // The title and the other fields are the point of this form: open Details.
   setNewCardFields(true);
-  modalFieldIndex = 0; linkIndex = 0; logIndex = 0;
+  modalFieldIndex = 0; linkIndex = 0; attachmentIndex = 0; logIndex = 0;
   modalInsertMode = false;
   highlightModalField(0, true);
   document.getElementById('modalOverlay').classList.add('active');
@@ -3492,7 +3693,7 @@ async function openModal(key, taskOverride) {
   applyAllSections();
   
   // Init modal navigation
-  modalFieldIndex = 0; linkIndex = 0; logIndex = 0;
+  modalFieldIndex = 0; linkIndex = 0; attachmentIndex = 0; logIndex = 0;
   modalInsertMode = false;
   highlightModalField(0);
   
@@ -3518,11 +3719,13 @@ async function loadTaskDetails(key) {
     const res = await fetch(`/api/tasks/${key}/attachments`);
     const atts = await res.json();
     document.getElementById('attachmentsSection').style.display = atts.length ? 'block' : 'none';
+    attachmentIndex = Math.min(attachmentIndex, Math.max(0, atts.length - 1));
     document.getElementById('attachmentsList').innerHTML = atts.map(a => {
       const isImage = /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(a.filename);
-      return `<div class="attachment-item">
+      return `<div class="attachment-item" data-id="${a.id}">
         ${isImage ? `<img class="attachment-preview" src="/api/attach/${a.id}">` : '📎'}
         <a href="/api/attach/${a.id}" target="_blank">${escapeHtml(a.filename)}</a>
+        ${delButton('attachment', `data-id="${a.id}"`, 'Delete this attachment')}
       </div>`;
     }).join('');
   } catch(e) {
@@ -3537,7 +3740,7 @@ async function loadTaskDetails(key) {
     taskLinks[key] = links;
     linkIndex = Math.min(linkIndex, Math.max(0, links.length - 1));
     document.getElementById('linksList').innerHTML = links.map(l =>
-      `<div class="link-item" data-id="${l.id}"><a href="${escapeHtml(l.uri)}" target="_blank" title="${escapeHtml(l.uri)}">${escapeHtml(linkDisplayText(l))}</a></div>`
+      `<div class="link-item" data-id="${l.id}"><a href="${escapeHtml(l.uri)}" target="_blank" title="${escapeHtml(l.uri)}">${escapeHtml(linkDisplayText(l))}</a>${delButton('link', `data-id="${l.id}"`, 'Delete this link')}</div>`
     ).join('');
   } catch(e) {
     document.getElementById('linksList').innerHTML = '';
@@ -3565,6 +3768,7 @@ async function loadTaskDetails(key) {
       const edited = l.original != null ? ' <span class="log-edited">edited</span>' : '';
       msgEl.innerHTML = `<span class="log-time">${l.timestamp}</span>
         <span class="log-action ${l.action}">${l.action}</span>${hash}${edited} ${logTagsHtml(l.tags)}
+        ${delButton('log', `data-hash="${escapeHtml(l.hash)}"`, 'Delete this log entry')}
         <div class="log-message"></div>`;
       const msgSpan = msgEl.querySelector('.log-message');
       // The server renders the message's markdown: paragraphs, bullets and
@@ -5988,6 +6192,33 @@ function handleKeyboard(e) {
     }
     return;
   }
+  // The delete confirmation owns the keyboard while it is open: Enter
+  // confirms (Cancel has the focus, so a keyboard user who tabbed to it means
+  // Cancel), Esc or a click outside cancels, Tab stays inside the dialog, and
+  // every other key reaches nothing behind it — the task window and the board
+  // must not hear them.
+  if (document.getElementById('deleteItemOverlay').classList.contains('active')) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const stops = [
+        document.getElementById('diCancel'),
+        document.getElementById('diConfirm'),
+      ];
+      const at = stops.indexOf(document.activeElement);
+      const next = (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+      stops[next].focus();
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDeleteItem();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.id === 'diCancel') closeDeleteItem();
+      else confirmDeleteItem();
+    }
+    return;
+  }
   // The finder owns the keyboard while it is open: the input takes the
   // characters, the arrows (or C-j/C-k) move the selection, Enter opens the
   // card and Esc closes it before the board-level Escape runs.
@@ -6170,10 +6401,30 @@ function handleKeyboard(e) {
     const onLinks = modalFields[modalFieldIndex] === 'linksSection';
     // dd deletes the selected link; u restores the most recently deleted one.
     const linksOpen = onLinks && !sectionCollapsed.linksSection;
+    const onAtts = modalFields[modalFieldIndex] === 'attachmentsSection';
+    const attsOpen = onAtts && !sectionCollapsed.attachmentsSection;
+    // Space d deletes the highlighted link, attachment or History entry, the
+    // same as the (×) on its row. The half-typed buffers go with it: a `dd`
+    // that started before the Space must not delete a link afterwards, and a
+    // `d` typed after it must not finish a chord this chord already used.
+    if (leader && e.key === 'd' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      leader = false;
+      dBuffer = false; zBuffer = false;
+      clearTimeout(dBufferTimer); clearTimeout(zBufferTimer);
+      if (leaderTimer) { clearTimeout(leaderTimer); leaderTimer = null; }
+      deleteHighlightedItem();
+      return;
+    }
     if (dBuffer && !e.ctrlKey && !e.metaKey) {
       dBuffer = false;
       clearTimeout(dBufferTimer);
-      if (e.key === 'd' && linksOpen) { e.preventDefault(); deleteCurrentLink(); return; }
+      if (e.key === 'd' && linksOpen) {
+        e.preventDefault();
+        const row = document.querySelectorAll('#linksList .link-item')[linkIndex];
+        if (row) askDeleteLink(Number(row.dataset.id));
+        return;
+      }
     }
     if (e.key === 'd' && linksOpen && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
@@ -6188,6 +6439,7 @@ function handleKeyboard(e) {
       return;
     }
     const nLinks = document.querySelectorAll('#linksList .link-item').length;
+    const nAtts = attachmentItems().length;
     // e rewords the highlighted History entry. Enter does nothing there; left
     // alone it would reach the board's Enter and reopen the window at the top.
     const onLogs = modalFields[modalFieldIndex] === 'logsSection';
@@ -6199,20 +6451,26 @@ function handleKeyboard(e) {
     const nLogs = logEntries().length;
     if (e.key === 'j' || e.key === 'ArrowDown') {
       e.preventDefault();
-      if (onLinks && linkIndex < nLinks - 1) { linkIndex++; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      // A collapsed section's rows are not on screen, so j/k walks past the
+      // section instead of stepping through rows nobody can see.
+      if (linksOpen && linkIndex < nLinks - 1) { linkIndex++; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      if (attsOpen && attachmentIndex < nAtts - 1) { attachmentIndex++; updateAttachmentHighlight(); scrollModalToField(); return; }
       if (onLogs && logIndex < nLogs - 1) { logIndex++; updateLogHighlight(); scrollModalToField(); return; }
       modalFieldIndex = modalStep(1);
       if (modalFields[modalFieldIndex] === 'linksSection') linkIndex = 0;
+      if (modalFields[modalFieldIndex] === 'attachmentsSection') attachmentIndex = 0;
       if (modalFields[modalFieldIndex] === 'logsSection') logIndex = 0;
       highlightModalField(modalFieldIndex);
       return;
     }
     if (e.key === 'k' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (onLinks && linkIndex > 0) { linkIndex--; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      if (linksOpen && linkIndex > 0) { linkIndex--; updateLinkHighlight(); scrollLinkIntoView(); return; }
+      if (attsOpen && attachmentIndex > 0) { attachmentIndex--; updateAttachmentHighlight(); scrollModalToField(); return; }
       if (onLogs && logIndex > 0) { logIndex--; updateLogHighlight(); scrollModalToField(); return; }
       modalFieldIndex = modalStep(-1);
       if (modalFields[modalFieldIndex] === 'linksSection') linkIndex = Math.max(0, document.querySelectorAll('#linksList .link-item').length - 1);
+      if (modalFields[modalFieldIndex] === 'attachmentsSection') attachmentIndex = Math.max(0, attachmentItems().length - 1);
       if (modalFields[modalFieldIndex] === 'logsSection') logIndex = Math.max(0, nLogs - 1);
       highlightModalField(modalFieldIndex);
       return;

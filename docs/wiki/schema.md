@@ -150,6 +150,7 @@ Input aliases (CLI, API, TUI): `todo` → `planning`, `doing`/`in-progress`/
 - `DELETE`
 - `AMEND`: rewords an earlier entry; `details` is `{"amends":"<that entry's hash>"}`. No migration: readers hide these rows and show the newest wording in the original's place
 - `TAG`, `UNTAG`: puts a tag on an earlier entry or takes it off; `message` is the name, `details` is `{"tags":"<that entry's hash>"}`. The newest row for a name decides where it is on that card. Hidden like `AMEND`
+- `LOGDEL`: removes an earlier entry from every log view (the (×) on a History entry or `Space d` on it, in the web task window); `details` is `{"deletes":"<that entry's hash>"}`. Hidden like `AMEND`; the entry's own row, hash and time stay, so nothing is rewritten and there is no migration
 
 ### Log Users
 - `cli`

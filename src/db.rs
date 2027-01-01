@@ -100,6 +100,38 @@ fn tag_details(hash: &str) -> String {
     format!("{{\"tags\":\"{hash}\"}}")
 }
 
+/// The action of a row that takes an earlier entry out of every log view (the
+/// (×) and `Space d` on a highlighted History entry in the web task window).
+/// Like an edit (#84) and a tag (#90) it is a row of its own that every read
+/// hides: the entry's own row stays, so its hash, time and place — and the
+/// chain after it — never change, there is no migration, and an older binary
+/// still opens the board (it lists the deletion as one extra entry).
+const LOGDEL_ACTION: &str = "LOGDEL";
+
+/// The `details` of a `LOGDEL` row. `not_deleted!` matches this text in SQL.
+fn logdel_details(hash: &str) -> String {
+    format!("{{\"deletes\":\"{hash}\"}}")
+}
+
+/// SQL: false once a later `LOGDEL` row names the entry `$t`, so a deleted
+/// entry is gone from every read that goes through it. `$t` is the log table's
+/// alias in the query this is pasted into.
+macro_rules! not_deleted {
+    ($t:ident) => {
+        concat!(
+            "NOT EXISTS (SELECT 1 FROM logs d WHERE d.entity_type = ",
+            stringify!($t),
+            ".entity_type AND d.entity_id = ",
+            stringify!($t),
+            ".entity_id AND d.id > ",
+            stringify!($t),
+            ".id AND d.action = 'LOGDEL' AND d.details = '{\"deletes\":\"' || ",
+            stringify!($t),
+            ".hash || '\"}')"
+        )
+    };
+}
+
 /// A tag name is one word, so names can be listed with spaces between them.
 fn check_tag_name(name: &str) -> Result<()> {
     if name.starts_with(char::is_alphanumeric)
@@ -111,11 +143,11 @@ fn check_tag_name(name: &str) -> Result<()> {
     Err(DbError::new("usage", format!("{what} (one word of letters, digits and - _ . /)")))
 }
 
-/// SQL: the actions of rows that change how an earlier entry reads. They are
-/// not entries, so no reader lists or counts them.
+/// SQL: the actions of rows that change how an earlier entry reads, or take
+/// one away. They are not entries, so no reader lists or counts them.
 macro_rules! hidden_actions {
     () => {
-        "('AMEND', 'TAG', 'UNTAG')"
+        "('AMEND', 'TAG', 'UNTAG', 'LOGDEL')"
     };
 }
 
@@ -142,7 +174,8 @@ macro_rules! entry_tags {
     };
 }
 
-/// SQL: the id of the newest tagged log entry of the task `t`, or NULL.
+/// SQL: the id of the newest tagged log entry of the task `t`, or NULL. A
+/// deleted entry is not tagged for the card's front any more.
 macro_rules! newest_tagged {
     () => {
         concat!(
@@ -151,6 +184,8 @@ macro_rules! newest_tagged {
                  AND g.details = '{\"tags\":\"' || e.hash || '\"}'
                WHERE g.entity_type = 'task' AND g.entity_id = t.id AND ",
             live_tag!(),
+            " AND ",
+            not_deleted!(e),
             ")"
         )
     };
@@ -169,7 +204,9 @@ const LOG_SELECT: &str = concat!(
        LEFT JOIN logs m ON m.id = ",
     latest_amend!(),
     " WHERE l.action NOT IN ",
-    hidden_actions!()
+    hidden_actions!(),
+    " AND ",
+    not_deleted!(l)
 );
 
 /// Human-readable list for error messages: "planning, review, ... or closed".
@@ -1553,6 +1590,27 @@ impl Lun {
         Ok(())
     }
 
+    /// Delete the entry named by `hash` (a prefix of 4+ hex characters, like
+    /// every other lookup): the (×) and `Space d` on a highlighted History
+    /// entry in the web task window. It leaves no trace in a log view — the
+    /// entry, its tags and its edits all go with it — but the row is not
+    /// rewritten: a hidden `LOGDEL` row names its hash and every read hides
+    /// both, as with an edit (#84) and a tag (#90). The hash, time and place
+    /// of the entry stay, so the chain after it is still valid, there is no
+    /// migration, and an older binary opens the board with one extra entry.
+    pub fn delete_log(&self, hash: &str, user: Option<&str>) -> Result<LogEntry> {
+        let entry = self.log_by_hash(hash)?;
+        self.log(
+            &entry.entity_type,
+            entry.entity_id,
+            LOGDEL_ACTION,
+            &format!("delete log {}", &entry.hash[..7]),
+            &logdel_details(&entry.hash),
+            user,
+        )?;
+        Ok(entry)
+    }
+
     pub fn now() -> String {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1856,9 +1914,11 @@ impl Lun {
         let links = count("SELECT COUNT(*) FROM links WHERE task_id = ?1")?;
         let prs = count("SELECT COUNT(*) FROM prs WHERE task_id = ?1")?;
         let log_entries = count(concat!(
-            "SELECT COUNT(*) FROM logs WHERE entity_type = 'task' AND entity_id = ?1
-             AND action NOT IN ",
-            hidden_actions!()
+            "SELECT COUNT(*) FROM logs x WHERE x.entity_type = 'task' AND x.entity_id = ?1
+             AND x.action NOT IN ",
+            hidden_actions!(),
+            " AND ",
+            not_deleted!(x)
         ))?;
 
         self.conn.execute("DELETE FROM attachments WHERE task_id = ?1", [task_id])?;
@@ -2890,10 +2950,12 @@ impl Lun {
                FROM tasks t
                JOIN logs l ON l.id = COALESCE(",
             newest_tagged!(),
-            ", (SELECT MAX(id) FROM logs
-                 WHERE entity_type = 'task' AND entity_id = t.id
-                   AND action NOT IN ",
+            ", (SELECT MAX(x.id) FROM logs x
+                 WHERE x.entity_type = 'task' AND x.entity_id = t.id
+                   AND x.action NOT IN ",
             hidden_actions!(),
+            " AND ",
+            not_deleted!(x),
             ")) LEFT JOIN logs m ON m.id = ",
             latest_amend!(),
             " ORDER BY t.id"
@@ -3374,6 +3436,20 @@ impl Lun {
             Some(user),
         )?;
         Ok(attachment)
+    }
+
+    /// Whether another attachment still points at `stored_path` (uploads name
+    /// the file, so two cards can hold one copy of it). The caller deletes the
+    /// file of a removed attachment only when no row is left pointing at it.
+    pub fn attachment_shares_path(&self, stored_path: &str, except_id: i64) -> Result<bool> {
+        let n: i64 = self
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM attachments WHERE stored_path = ?1 AND id <> ?2",
+                params![stored_path, except_id],
+                |r| r.get(0),
+            )?;
+        Ok(n > 0)
     }
 
     /// List links on a task, oldest first.

@@ -238,11 +238,13 @@ fn build_router() -> Router<Handler> {
         ("/api/tasks/{key}/logs", "POST", add_task_log as Handler),
         ("/api/tasks/{key}/logs/{hash}", "POST", amend_task_log as Handler),
         ("/api/tasks/{key}/logs/{hash}/tag", "POST", tag_task_log as Handler),
+        ("/api/tasks/{key}/logs/{hash}/delete", "POST", delete_task_log as Handler),
         ("/api/tasks/{key}/diffs", "GET", task_diffs as Handler),
         ("/api/projects/{key}/logs", "GET", project_logs as Handler),
         ("/api/projects/{key}/logs", "POST", add_project_log as Handler),
         ("/api/tasks/{key}/attachments", "GET", task_attachments as Handler),
         ("/api/tasks/{key}/attachments", "POST", upload_attachment as Handler),
+        ("/api/tasks/{key}/attachments/{id}/delete", "POST", delete_task_attachment as Handler),
         ("/api/tasks/{key}/links", "GET", task_links as Handler),
         ("/api/tasks/{key}/links", "POST", add_task_link as Handler),
         ("/api/links", "GET", all_task_links as Handler),
@@ -1267,6 +1269,31 @@ fn entry_of_task(lun: &Lun, key: &str, p: &Params) -> Result<LogEntry, Reply> {
     }
 }
 
+/// Delete one entry of this task's history: the (×) on a History entry, or
+/// `Space d` while one is highlighted. The row is not rewritten — a hidden
+/// `LOGDEL` row names its hash and every log read hides the entry — so its
+/// hash, time and place stay and the chain after it is still valid.
+fn delete_task_log(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
+    let key = match key_param(p) {
+        Ok(k) => k,
+        Err(r) => return r,
+    };
+    let lun = lock(st);
+    let entry = match entry_of_task(&lun, &key, p) {
+        Ok(e) => e,
+        Err(r) => return r,
+    };
+    match lun.delete_log(&entry.hash, Some("web")) {
+        Ok(e) => {
+            announce(st, "task", Some(&key), "log-delete");
+            json_reply(200, &e)
+        }
+        // A second delete of the same hash finds nothing, like any unknown one.
+        Err(e) if e.kind() == "not-found" => api_err(404, &e.to_string()),
+        Err(e) => api_err(500, &e.to_string()),
+    }
+}
+
 fn task_diffs(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
     let key = match key_param(p) {
         Ok(k) => k,
@@ -1297,6 +1324,52 @@ fn task_attachments(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Rep
         Ok(a) => json_reply(200, &a),
         Err(e) => api_err(500, &e.to_string()),
     }
+}
+
+/// Remove one attachment from a task: the (×) on the row, or `Space d` while
+/// it is highlighted. The same rules as `lun attach rm`: the row goes, a `DETACH`
+/// entry records it, and the copy inside `.lun/attachments/` is deleted with
+/// it (the same managed copy a deleted task takes, `remove_managed`) — unless
+/// another card still points at the same file. A path outside the board's
+/// attachments directory is left where it is.
+fn delete_task_attachment(st: &ServerState, _ex: &mut Exchange<'_>, p: &Params) -> Reply {
+    let key = match key_param(p) {
+        Ok(k) => k,
+        Err(r) => return r,
+    };
+    let id = match id_param_at_index(p, "id", 1) {
+        Ok(i) => i,
+        Err(r) => return r,
+    };
+    let removed = {
+        let lun = lock(st);
+        let task = match lun.task_by_key(&key) {
+            Ok(t) => t,
+            Err(e) => return api_err(404, &e.to_string()),
+        };
+        // An attachment id from another card is not found here.
+        match lun.task_attachments(task.id) {
+            Ok(list) if list.iter().any(|a| a.id == id) => {}
+            Ok(_) => return api_err(404, "attachment not on this task"),
+            Err(e) => return api_err(500, &e.to_string()),
+        }
+        match lun.remove_attachment(id, None, Some("web")) {
+            Ok(a) => a,
+            Err(e) => return api_err(500, &e.to_string()),
+        }
+    };
+    // The file goes with the row, outside the board's lock: the upload path
+    // holds the lock only for the DB work. Uploads name the file, so another
+    // card may hold the same copy: the file stays while any row points at it.
+    let shared = {
+        let lun = lock(st);
+        lun.attachment_shares_path(&removed.stored_path, removed.id).unwrap_or(false)
+    };
+    if !shared {
+        remove_managed(st, &[&removed.stored_path]);
+    }
+    announce(st, "task", Some(&key), "attach-delete");
+    json_reply(200, &removed)
 }
 
 /// `multipart/form-data` boundary, or `None` (previous text: "Invalid `boundary`").

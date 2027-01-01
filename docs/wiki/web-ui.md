@@ -131,11 +131,11 @@ In the order they appear:
 - **Details**: Status (dropdown: Planning, Review, Waiting-On, Backlog,
   Closed; the **Close** button sets Closed), Priority (dropdown), Project
   (dropdown), Scope (text), Assignee (text), Title (text)
-- **Links**: the task's links, each clickable, plus a label + link row that adds one (`Cmd+Shift+L` opens the selected link, `dd` deletes it, `u` restores the last deleted one). A link dropped here opens the section, and a link added while the task window is open becomes the selected link
+- **Links**: the task's links, each clickable with a (×) beside it, plus a label + link row that adds one (`Cmd+Shift+L` opens the selected link; the (×), `dd` or `Space d` on the selected link asks before it deletes — see [Deleting a link, an attachment or a History entry](#deleting-a-link-an-attachment-or-a-history-entry) — and `u` restores the last deleted one). A link dropped here opens the section, and a link added while the task window is open becomes the selected link
 - **Notes** (Markdown, live editor; see [Notes editor](#notes-editor))
 - The log-message row, which adds a line to the history
-- **Attachments**: the task's files plus the upload drop zone
-- **History**: the task's log, newest first
+- **Attachments**: the task's files, each with a (×) beside it (the row and the copy under `.lun/attachments/` go, after the same confirmation), plus the upload drop zone
+- **History**: the task's log, newest first; each entry has a (×) that deletes it after the same confirmation
 - **PRs**: the task's PRs, shown when it has any
 
 ### Notes editor
@@ -238,6 +238,41 @@ raw text never shows on lines you are not touching.
   cancels. The entry keeps its hash, time and place, is marked *edited*, and
   `lun log <hash>` shows the first wording. There is no edit control for
   touch or mouse
+- Each entry has a (×) at its right that deletes it, after the same
+  confirmation as a link or an attachment (below)
+
+### Deleting a link, an attachment or a History entry
+Every link row, attachment row and History entry carries a small (×) at its
+right. Clicking it — or pressing `Space d` while `j`/`k` highlights the row
+(`dd` on the Links section too) — opens one confirmation that names what goes:
+
+```
+Delete log entry
+Are you sure you want to delete the log entry "fixed the thing" (a1b2c3d)?
+```
+
+- **Cancel** holds the focus, and `Tab` / `Shift+Tab` cycle Cancel and
+  **Delete**, so a stray `Enter` deletes nothing. `Enter` on **Delete**, a
+  click on it, or a tap deletes. `Esc` or a click outside cancels, and while
+  the dialog is open no key reaches the task window or the board behind it
+- **A link** is removed with `POST /api/tasks/{key}/links/{id}/delete` (the
+  existing `UNLINK` entry); `u` still restores the last deleted one
+- **An attachment** calls `POST /api/tasks/{key}/attachments/{id}/delete`:
+  the row goes (a `DETACH` entry records it) and the copy under
+  `.lun/attachments/` is deleted with it — unless another card still points
+  at the same file or the file lives outside the board. The same as
+  `lun attach rm`
+- **A History entry** calls `POST /api/tasks/{key}/logs/{hash}/delete` and
+  disappears from the history, from the card's front (its newest entry, or
+  its newest tagged one) and from `lun log <hash>`, `lun grep` and the
+  finders. Its row, hash and time stay on record — a hidden `LOGDEL` row
+  names it — so nothing is rewritten and an older binary still opens the
+  board. The entry's tags and edits go with it, and a tag it held can be
+  used again. This cannot be undone
+- `j` / `k` walk the attachment rows as well as the links and the History
+  entries; a collapsed section's rows are not stepped through (the selection
+  leaves the section instead). `Space d` on a section or field with nothing
+  to delete says so in a toast and does not move the card behind the window
 
 ### Tags
 A tag names a log entry, like `git tag` names a commit. The card's front shows its
@@ -271,7 +306,8 @@ The task window is a set of sections. **Details** (status, priority, project, sc
   instead of typing a letter
 - `j` / `ArrowDown`: Next field (a collapsed section's fields are skipped)
 - `k` / `ArrowUp`: Previous field
-- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section)); `Space t` tags it (see [Tags](#tags)); `Cmd+Shift+L` opens the first card it links
+- In **History**, `j` / `k` step through the entries one at a time (newest first, so `j` goes further back) and the window scrolls with them; `e` edits the highlighted entry (see [History Section](#history-section)); `Space t` tags it (see [Tags](#tags)); `Space d` deletes it (see [Deleting a link, an attachment or a History entry](#deleting-a-link-an-attachment-or-a-history-entry)); `Cmd+Shift+L` opens the first card it links
+- In **Links** and **Attachments**, once the section is open, `j` / `k` step through its rows one at a time and highlight the row; a collapsed section's rows are skipped. `Space d` deletes the highlighted row — the same dialog as its (×) — and on anything else in the window (a section, a field) it says there is nothing to delete instead of reaching the board's `Space d` behind the window
 - The task window scrolls so the highlighted field or section stays in view as `j` / `k` moves through it (a section taller than the window shows its top edge); `zt` / `zz` / `zb` scroll the selection to the top, centre or bottom of the body
 - `i`: Insert mode (focus input). With vim keys on, the notes editor opens in normal mode instead (press `i` there to insert)
 - `Space v`: Toggle vim keys in the notes editor (see [Notes editor](#notes-editor)). Off by default; remembered per browser; hidden and ignored on touch pointers
@@ -355,6 +391,7 @@ per change:
 - `GET /api/tasks/{key}/logs` — Get task logs
 - `POST /api/tasks/{key}/logs` — Add task log (`{"message", "tag"}`; `tag` is optional, and a refused one is a `400` that logs nothing)
 - `POST /api/tasks/{key}/logs/{hash}/tag` — Tag an entry: `{"name", "old"}` puts `name` on it and takes `old` off; a blank `name` only removes `old`
+- `POST /api/tasks/{key}/logs/{hash}/delete` — Delete an entry: it leaves every log view (history, card preview, `lun log <hash>`, grep) while its row stays on record (a hidden `LOGDEL` row names it). Returns the entry; `404` for an unknown, already deleted or other card's hash
 - `GET /api/projects/{key}/logs` — Get project logs (includes task logs)
 - `POST /api/projects/{key}/logs` — Add project log
 
@@ -368,6 +405,7 @@ per change:
 ### Attachments
 - `GET /api/tasks/{key}/attachments` — List attachments
 - `POST /api/tasks/{key}/attachments` — Upload (multipart)
+- `POST /api/tasks/{key}/attachments/{id}/delete` — Remove one attachment (the same as `lun attach rm`): the row goes, a `DETACH` entry records it, and the copy under `.lun/attachments/` is deleted unless another card still points at the same file. Returns the removed attachment; `404` for an id from another card or an unknown one
 
 ### Links
 - `GET /api/tasks/{key}/links` — List links
@@ -390,7 +428,7 @@ The PWA registers a service worker that:
 - Serves the cached API routes (`/api/tasks`, `/api/projects`, `/api/scopes`,
   `/api/markdown/preview`) network-first, falling back to the last cached
   response when offline.
-- Names its cache `lun-v28`; a UI change bumps that name so the previous
+- Names its cache `lun-v29`; a UI change bumps that name so the previous
   cache is dropped on activation.
 
 ## Theming
